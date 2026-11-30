@@ -103,7 +103,9 @@ The fork deliberately keeps only the parts upstream does not yet provide equival
 - Codex turns with explicit selected skills re-resolve the names against the current workspace
   immediately before sending or steering. The resulting native `{ type: "skill", name, path }`
   input is attached to the Codex request; visible `$skill` text is not sufficient. A missing,
-  stale, disabled, or timed-out skill blocks the dispatch.
+  stale, disabled, or timed-out skill blocks the dispatch. Upstream's `disabledSkills` setting (environment, project, or
+  thread) counts as disabled: Codex's `skills/list` cannot see those thread session flags, so the
+  adapter checks them itself.
 - Historical chips currently resolve against live inventory. Do not promise them to survive a
   rename or deletion until selected-skill metadata is made durable with the message.
 

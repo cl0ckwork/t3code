@@ -18,6 +18,18 @@ vi.mock("../../state/presentation", () => ({
     presentation: { connection: { phase: "connected", error: null } },
   }),
 }));
+// The hook is called directly, outside a React render.
+vi.mock("react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react")>()),
+  useMemo: <T>(factory: () => T) => factory(),
+}));
+vi.mock("gt-react-native", () => ({
+  msg: (message: string) => message,
+  useMessages: () => (message: string) => message,
+}));
+vi.mock("../../state/use-thread-selection", () => ({
+  useThreadSelection: () => ({ selectedThreadProject: null }),
+}));
 vi.mock("../../state/use-thread-detail", () => ({
   useSelectedThreadProjection: () => ({ projection: {} }),
 }));

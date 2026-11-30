@@ -37,6 +37,11 @@ server cwd.
 Upstream now accepts a client `cwd` inside the server root or any known workspace. That fixes the
 common worktree rejection but still lets a client choose the path, so the fork keeps `threadId`.
 
+Upstream's Changes row opens the branch diff on an unsaved draft thread by sending its `cwd`
+([#43920](https://github.com/pingdotgg/t3code/pull/43920)). A draft has no persisted thread, so
+the fork's Diff panel issues review requests only for a server thread; a draft shows no branch
+diff until its first send.
+
 Upstream's multi-repository projects let the Diff panel and the Git actions Changes row pick one
 of the thread's repositories. Those requests add an optional `repositoryCwd`, and
 `ReviewService.resolveThreadWorkspace` accepts it only inside the thread workspace, the project
@@ -117,7 +122,8 @@ the client records it under that reply's `cwd`, never a path it sent. Upstream's
 fallback for a failed scan (`workspaceSnapshotOrCatalog` in `ws.ts`) and its removed-worktree scan
 fallback (`ProjectService.workspaceScanDirectory`) are fed the server-resolved path too. Upstream's
 workspace-scoped model scans (the web model picker and the mobile thread settings sheet) and its
-machine-catalog reply use the same project/thread request.
+machine-catalog reply use the same project/thread request, as does upstream's `/reload-skills`
+refresh after a send ([#31309](https://github.com/pingdotgg/t3code/pull/31309)).
 
 This is a trust boundary, not a client-side convenience. A thread must belong to the supplied
 project, a deleted project or thread fails the refresh, and a forged path cannot cause the server

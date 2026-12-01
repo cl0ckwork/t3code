@@ -30,6 +30,12 @@ vi.mock("gt-react-native", () => ({
 vi.mock("../../state/use-thread-selection", () => ({
   useThreadSelection: () => ({ selectedThreadProject: null }),
 }));
+vi.mock("../../state/use-selected-thread-worktree", () => ({
+  useSelectedThreadWorktree: () => ({ selectedThreadCwd: null }),
+}));
+vi.mock("../../state/vcs", () => ({
+  vcsEnvironment: { status: vi.fn() },
+}));
 vi.mock("../../state/use-thread-detail", () => ({
   useSelectedThreadProjection: () => ({ projection: {} }),
 }));

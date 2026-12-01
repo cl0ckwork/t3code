@@ -17,6 +17,7 @@ import { useEnvironmentPresentation } from "../../state/presentation";
 import { lastReviewGitSectionsAtom, reviewEnvironment } from "../../state/review";
 import { lastReviewTurnDiffsAtom, reviewTurnDiffText } from "../../state/reviewTurnDiffs";
 import { environmentSession } from "../../state/session";
+import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useSelectedThreadProjection } from "../../state/use-thread-detail";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { vcsEnvironment } from "../../state/vcs";
@@ -71,6 +72,8 @@ export function useReviewSections(input: {
   const { canReadFiles } = fileAccess;
   const selectedThread = useSelectedThreadProjection();
   const { selectedThreadProject } = useThreadSelection();
+  // Only a refetch key for the working-tree preview; the diff itself stays thread-scoped.
+  const { selectedThreadCwd } = useSelectedThreadWorktree();
   const diffPreviewQuery = (sourceKind: ReviewGitSectionKind) =>
     canReadFiles &&
     supportsThreadScopedReviewDiffs &&

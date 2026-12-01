@@ -40,7 +40,12 @@ common worktree rejection but still lets a client choose the path, so the fork k
 Upstream's Changes row opens the branch diff on an unsaved draft thread by sending its `cwd`
 ([#43920](https://github.com/pingdotgg/t3code/pull/43920)). A draft has no persisted thread, so
 the fork's Diff panel issues review requests only for a server thread; a draft shows no branch
-diff until its first send.
+diff until its first send. Upstream's changed-image previews for draft threads
+([#46433](https://github.com/pingdotgg/t3code/pull/46433)) therefore stay hidden on a draft too.
+
+Upstream refetches the working-tree preview when `vcs.status` for the selected repository
+changes. That status read still sends a client `cwd`, but only as a refetch key; the diff itself
+stays thread-scoped (web `DiffPanel`, mobile `useReviewSections`).
 
 Upstream's multi-repository projects let the Diff panel and the Git actions Changes row pick one
 of the thread's repositories. Those requests add an optional `repositoryCwd`, and
@@ -146,8 +151,10 @@ Skills are structured inline selections, not text substitutions. The composer ac
 than one skill, and leaves subsequent text as ordinary prompt text. Picker labels are upstream's:
 the provider display name when set, otherwise the skill's own name. Markdown inline code and fenced code blocks are always literal, so snippets such as
 `$eq` cannot become skill selections or reach send-time skill validation. Upstream's rich editor
-now keeps fenced code literal by itself; the fork still owns inline code, trigger suppression
-inside code, `/skill` chips, and the same rule in Claude dispatch.
+now keeps fenced code literal by itself, and upstream
+[#46723](https://github.com/pingdotgg/t3code/pull/46723) keeps unbound `t3-context:` links in
+inline code literal. Neither covers skill tokens, so the fork still owns inline code, trigger
+suppression inside code, `/skill` chips, and the same rule in Claude dispatch.
 
 The parsing and inline-token contract is shared in
 [`composerInlineTokens.ts`](../../packages/shared/src/composerInlineTokens.ts) and

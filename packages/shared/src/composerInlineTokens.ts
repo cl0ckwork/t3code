@@ -54,6 +54,12 @@ function lineEndAfter(text: string, start: number): number {
   return newline === -1 ? text.length : newline + 1;
 }
 
+function isBlankLineAt(text: string, start: number): boolean {
+  let index = start;
+  while (text[index] === " " || text[index] === "\t") index += 1;
+  return index === text.length || text[index] === "\n";
+}
+
 // Source ranges where composer syntax is literal code. A full Markdown parser would be heavier
 // on every draft update and would not keep the exact source ranges inline chips need.
 function collectMarkdownCodeRanges(text: string): ReadonlyArray<MarkdownCodeRange> {
@@ -101,6 +107,14 @@ function collectMarkdownCodeRanges(text: string): ReadonlyArray<MarkdownCodeRang
     }
     if (fencedRange && fencedRange.start <= cursor) {
       cursor = fencedRange.end;
+      continue;
+    }
+
+    // Inline code cannot cross a paragraph break, so a span still being typed ends at a blank line.
+    if (openInline && text[cursor] === "\n" && isBlankLineAt(text, cursor + 1)) {
+      inlineRanges.push({ start: openInline.start, end: cursor + 1, isUnclosed: true });
+      openInline = undefined;
+      cursor += 1;
       continue;
     }
 
@@ -353,6 +367,18 @@ export function collectComposerInlineTokens(
     cursor = token.end;
   }
   return resolved;
+}
+
+/**
+ * Sending trims the space that confirms a trailing chip, so a sent prompt reopened for editing
+ * gets it back. `collect` is the composer's own token reader, which waits for that space.
+ */
+export function restoreTrailingTokenSpace(
+  text: string,
+  collect: (text: string) => ReadonlyArray<{ readonly end: number }>,
+): string {
+  const endsInToken = (value: string) => collect(value).some((token) => token.end === text.length);
+  return !endsInToken(text) && endsInToken(`${text} `) ? `${text} ` : text;
 }
 
 /** Shows each `@`-file link by its file name, as its composer chip does, for one-line previews. */

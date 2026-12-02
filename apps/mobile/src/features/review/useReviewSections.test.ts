@@ -23,10 +23,12 @@ vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
   useMemo: <T>(factory: () => T) => factory(),
 }));
-vi.mock("gt-react-native", () => ({
-  msg: (message: string) => message,
-  useMessages: () => (message: string) => message,
-}));
+// The hook runs outside a GT provider, so its resolver falls back to English.
+vi.mock("gt-react-native", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("gt-react-native")>();
+  const { m } = await import("../../i18n/messages");
+  return { ...actual, useMessages: () => m };
+});
 vi.mock("../../state/use-thread-selection", () => ({
   useThreadSelection: () => ({ selectedThreadProject: null }),
 }));

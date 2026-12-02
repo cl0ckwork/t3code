@@ -14,9 +14,11 @@ After a rebase, start with focused tests beside the changed behavior, then exerc
 UI manually. Use two projects or worktrees for workspace-scoped behavior; a one-project smoke test
 cannot reveal cross-project leakage.
 
-Upstream translates every user-facing string (`docs/internals/i18n.md`). Fork copy follows the same
-rule: wrap it in `gt()`, `<T>`, or `m(msg())`, run `vp run i18n:generate` in `apps/web` and
-`apps/mobile`, and fill the new keys in every locale catalog. `vp run i18n:check` gates it.
+Upstream translates every user-facing string ([14_i18n.md](14_i18n.md)). Fork copy follows the same
+rule: wrap it in a tagged `` gt`…` ``, `<T>`, or `m(msg(…))` (General Translation v12; the old
+`gt("…", { … })` call form and ICU strings are gone), run `vp run i18n:generate` in `apps/web` and
+`apps/mobile`, and fill the new keys in every locale catalog, Polish included. `vp run i18n:check`
+gates it.
 
 ## Thread-scoped live diffs
 
@@ -153,8 +155,12 @@ the provider display name when set, otherwise the skill's own name. Markdown inl
 `$eq` cannot become skill selections or reach send-time skill validation. Upstream's rich editor
 now keeps fenced code literal by itself, and upstream
 [#46723](https://github.com/pingdotgg/t3code/pull/46723) keeps unbound `t3-context:` links in
-inline code literal. Neither covers skill tokens, so the fork still owns inline code, trigger
-suppression inside code, `/skill` chips, and the same rule in Claude dispatch.
+inline code literal. Upstream [#46750](https://github.com/pingdotgg/t3code/pull/46750) and
+[#47161](https://github.com/pingdotgg/t3code/pull/47161) now also close completion menus inside
+code (web from the editor's code marks, mobile from a Markdown parse). None of them covers skill
+tokens, so the fork still owns inline-code skill literals, `/skill` chips, and the same rule in
+Claude dispatch. The fork's scanner also treats a backtick span still being typed as code; it ends
+at a blank line, matching upstream's paragraph rule.
 
 The parsing and inline-token contract is shared in
 [`composerInlineTokens.ts`](../../packages/shared/src/composerInlineTokens.ts) and

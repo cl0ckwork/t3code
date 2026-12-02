@@ -240,7 +240,8 @@ it.each([
   ).toMatchObject({ kind: "commit", sha });
   expect(state.preview).toHaveBeenCalledExactlyOnceWith({
     environmentId,
-    input: expect.objectContaining({ cwd: "/workspace/effect", commitSha: sha }),
+    // Fork: live diffs are thread-scoped; the host resolves the workspace from the thread.
+    input: expect.objectContaining({ threadId: threadRef.threadId, commitSha: sha }),
   });
   expect(state.navigate).not.toHaveBeenCalled();
   expect(state.openLink).not.toHaveBeenCalled();

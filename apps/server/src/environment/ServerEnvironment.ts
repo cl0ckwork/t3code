@@ -278,6 +278,7 @@ export const make = Effect.gen(function* () {
       threadScopedReviewDiffs: true,
       workspaceProviderSkills: true,
       threadStop: true,
+      threadWorkspaceMoves: true,
       ...(hostPlatform === "win32" ? {} : { localServerStop: true }),
       previewTunnelSetting: true,
       environmentIcon: true,

@@ -683,6 +683,10 @@
       "types": "./src/issueLinks.ts",
       "default": "./src/issueLinks.ts"
     },
+    "./pull-request-linear-issue": {
+      "types": "./src/pullRequestLinearIssue.ts",
+      "default": "./src/pullRequestLinearIssue.ts"
+    },
     "./issue-selection": {
       "types": "./src/issueSelection.ts",
       "default": "./src/issueSelection.ts"

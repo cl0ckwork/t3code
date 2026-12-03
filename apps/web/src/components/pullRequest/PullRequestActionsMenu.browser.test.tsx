@@ -67,11 +67,18 @@ const openDetail: Detail = {
   },
 };
 
-function setup() {
+function setup({
+  linearUrl = null,
+  copyReference = () => {},
+}: {
+  linearUrl?: string | null;
+  copyReference?: (text: string, failure: string) => void;
+} = {}) {
   mocks.update.mockReset().mockResolvedValue({ _tag: "Success" });
   mocks.notify.mockReset();
   return (detail: Detail = openDetail) => (
     <PullRequestActionsMenu
+      linearUrl={linearUrl}
       environmentId={environmentId}
       reference={reference}
       pullRequestKey="owner/repo/7"
@@ -116,7 +123,7 @@ function setup() {
       pendingAction={null}
       perform={async () => true}
       openOnHostText="Open on GitHub"
-      copyReference={() => {}}
+      copyReference={copyReference}
     />
   );
 }
@@ -215,4 +222,24 @@ it.each<[string, Detail]>([
   await screen.getByRole("button", { name: "More pull request actions" }).click();
   await expect.element(page.getByRole("menuitem", { name: "Open on GitHub" })).toBeVisible();
   expect(document.querySelector('[role="menuitemcheckbox"]')).toBeNull();
+});
+
+it("offers the Linear issue only when the pull request has one", async () => {
+  const issueUrl = "https://linear.app/pogo/issue/ENG-262/ban-defects";
+  const copyReference = vi.fn<(text: string, failure: string) => void>();
+  const withIssue = setup({ linearUrl: issueUrl, copyReference });
+  {
+    await using screen = await render(withIssue());
+    await screen.getByRole("button", { name: "More pull request actions" }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Open on Linear" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Copy Linear link" }).click();
+    expect(copyReference).toHaveBeenCalledExactlyOnceWith(issueUrl, "Failed to copy Linear link");
+  }
+  const withoutIssue = setup();
+  await using screen = await render(withoutIssue());
+  await screen.getByRole("button", { name: "More pull request actions" }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Open on GitHub" })).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Open on Linear" }))
+    .not.toBeInTheDocument();
 });

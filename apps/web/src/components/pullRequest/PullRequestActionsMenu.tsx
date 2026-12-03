@@ -57,6 +57,7 @@ import {
   readableFailure,
 } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
+import { LinearIcon } from "../Icons";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { useInlineActionConfirm } from "./useInlineActionConfirm";
@@ -66,6 +67,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 /** Everything else the reader can do with the pull request, behind the header's overflow button. */
 export function PullRequestActionsMenu({
+  linearUrl,
   environmentId,
   reference,
   pullRequestKey,
@@ -112,6 +114,8 @@ export function PullRequestActionsMenu({
   openOnHostText,
   copyReference,
 }: {
+  /** The pull request's Linear issue; its items are left out when there is none. */
+  linearUrl: string | null;
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   pullRequestKey: string;
@@ -545,6 +549,21 @@ export function PullRequestActionsMenu({
             {shortcutLabelForCommand(keybindings, "pullRequest.copyNumber")}
           </MenuShortcut>
         </MenuItem>
+        {linearUrl === null ? null : (
+          <>
+            <MenuSeparator />
+            <MenuItem onClick={(event) => void openLink(linearUrl, { event }).catch(console.error)}>
+              <LinearIcon className="size-3.5" />
+              <T>Open on Linear</T>
+            </MenuItem>
+            <MenuItem
+              onClick={() => copyReference(linearUrl, resolve(msg("Failed to copy Linear link")))}
+            >
+              <LinearIcon className="size-3.5" />
+              <T>Copy Linear link</T>
+            </MenuItem>
+          </>
+        )}
         {detail.state === "open" && can("close") ? (
           <>
             <MenuSeparator />

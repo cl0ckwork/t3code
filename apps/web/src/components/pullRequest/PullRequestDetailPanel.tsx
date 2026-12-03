@@ -122,6 +122,7 @@ import { DiffPanelLoadingState } from "../DiffPanelShell";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import type { PullRequestAgentSelectionInput } from "./PullRequestCodeTab";
 import { openOnHostLabel } from "./pullRequestLinkContextMenu";
+import { usePullRequestLinearIssueUrl } from "./usePullRequestLinearIssue";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
 import { pullRequestMarkdownExtensions } from "./pullRequestMarkdown.logic";
 import { PullRequestComposer } from "./PullRequestComposer";
@@ -485,6 +486,7 @@ export function PullRequestDetailPanel({
     detail,
     observedAt,
   } = usePullRequestDetail(environmentId, reference, matchingListEntry);
+  const linearUrl = usePullRequestLinearIssueUrl(environmentId, detail);
   const revealAnchor = parsePullRequestAnchor(revealUrl);
   const [selectedTab, setTab] = useState<PullRequestDetailTab>(
     () => linkedTab(revealAnchor) ?? initialTab,
@@ -1731,6 +1733,7 @@ export function PullRequestDetailPanel({
       >
         <PullRequestDetailCrumbs
           detail={detail}
+          linearUrl={linearUrl}
           threadRef={threadRef}
           toneClassName={statePresentation?.toneClassName ?? null}
           condensed={condensed}
@@ -1799,6 +1802,7 @@ export function PullRequestDetailPanel({
               />
               {checkoutControl}
               <PullRequestActionsMenu
+                linearUrl={linearUrl}
                 environmentId={environmentId}
                 reference={reference}
                 pullRequestKey={pullRequestKey}

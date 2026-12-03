@@ -337,6 +337,21 @@ small. Keep these invariants on rebase:
 
 Drop this section if upstream makes analytics opt-in.
 
+## Linear links on pull requests
+
+The pull request number's context menu and the `…` actions menu offer **Copy Linear link** and
+**Open on Linear** when the pull request belongs to a Linear issue. The issue comes from Linear's
+own linkback comment (`<!-- linear-linkback -->`, posted by its GitHub integration) when there is
+one, because Linear wrote it and it carries the workspace URL. Otherwise a `TEAM-123` key in the
+branch, then the title, then the body counts only for a team the project is bound to in T3, and
+T3's Linear connection must confirm the issue. Any other `linear.app` link in comments is ignored:
+a pull request often mentions several issues. With neither, the items stay hidden rather than
+guess. The pure rules are in
+[`pullRequestLinearIssue.ts`](../../packages/client-runtime/src/pullRequestLinearIssue.ts).
+
+Pull request list rows do not load comments, so their number menu has no Linear items. Mobile
+does not have them yet. Drop this section if upstream adds Linear links to pull requests.
+
 ## Diff comparison picker
 
 The Diff panel's comparison-target picker grows to fit its refs (up to 40rem) instead of a fixed

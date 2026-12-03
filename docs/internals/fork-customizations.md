@@ -374,6 +374,24 @@ The fork carries these open upstream PRs unchanged, each with its tests:
 When one merges, take upstream's version and remove its line. If one closes unmerged, keep the
 code and say so here.
 
+## Antigravity global plugins (temporary backport)
+
+T3 runs Antigravity from a private profile (`--gemini-dir`), so plugins installed in
+`~/.gemini/config/plugins` (Linear, Figma, and other connectors) never loaded: their skills and
+MCP servers were missing from T3 threads ([#28116](https://github.com/pingdotgg/t3code/issues/28116)).
+The fork carries upstream PR [#39082](https://github.com/pingdotgg/t3code/pull/39082) unchanged:
+each enabled global plugin is linked into the profile, and a plugin turned off in `~/.gemini`
+stays out. Top-level `~/.gemini/config/mcp_config.json` is still not linked; upstream closed that
+as a feature request ([#42608](https://github.com/pingdotgg/t3code/issues/42608)).
+
+Plugin MCP servers still lose the startup race in
+[#40284](https://github.com/pingdotgg/t3code/issues/40284): `agy` waits only for the session's own
+servers, so a new `agy` process often answers its first prompt without plugin tools. Later turns
+in the same process have them.
+
+When #39082 merges, take upstream's version and delete this section. If it closes unmerged, keep
+the code and say so here.
+
 ## Agent orchestration instructions
 
 [`orchestrationInstructions.ts`](../../packages/provider-core/src/server/orchestrationInstructions.ts)

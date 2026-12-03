@@ -1,10 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { discoverAntigravitySkills } from "./AntigravitySkills.ts";
+import { discoverAntigravitySkills, readAntigravityPlugins } from "./AntigravitySkills.ts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
 const writeSkill = Effect.fn("writeSkill")(function* (directory: string, contents: string) {
@@ -102,10 +103,16 @@ it.layer(NodeServices.layer)("discoverAntigravitySkills", (it) => {
       const profileDirectory = path.join(workspace.userHome, "t3", "providers", "antigravity", "p");
       const plugins = path.join(profileDirectory, "config", "plugins");
       const skill = (name: string) => `---\nname: ${name}\ndescription: From ${name}.\n---\n`;
-      for (const plugin of ["demo", "off", "solo"]) {
+      for (const plugin of ["demo", "off", "solo", "default-off", "opted-in"]) {
         yield* writeSkill(
           path.join(plugins, plugin, "skills", `${plugin}-skill`),
           skill(`${plugin}-skill`),
+        );
+      }
+      for (const plugin of ["default-off", "opted-in"]) {
+        yield* fileSystem.writeFileString(
+          path.join(plugins, plugin, "plugin.json"),
+          '{"disabled":true}',
         );
       }
       // agy adds the manifest's skill paths to skills/: a collection, a skill folder at any
@@ -140,7 +147,7 @@ it.layer(NodeServices.layer)("discoverAntigravitySkills", (it) => {
       yield* writeSkill(path.join(plugins, "solo", "only", "solo-only"), skill("solo-only"));
       yield* fileSystem.writeFileString(
         path.join(profileDirectory, "config", "config.json"),
-        JSON.stringify({ plugins: { off: { enabled: false } } }),
+        JSON.stringify({ plugins: { off: { enabled: false }, "opted-in": { enabled: true } } }),
       );
       yield* fileSystem.writeFileString(path.join(plugins, ".DS_Store"), "x");
       const input = { ...workspace, profileDirectory };
@@ -152,6 +159,7 @@ it.layer(NodeServices.layer)("discoverAntigravitySkills", (it) => {
           "demo:demo-collected",
           "demo:demo-listed",
           "demo:demo-skill",
+          "opted-in:opted-in-skill",
           "solo:solo-only",
           "solo:solo-skill",
         ],
@@ -196,6 +204,175 @@ it.layer(NodeServices.layer)("discoverAntigravitySkills", (it) => {
         ["spec:spec-skill"],
       );
     }),
+  );
+
+  it.effect("skips an oversized profile config.json when no plugins are installed", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const input = yield* makeWorkspace();
+      const userSkill = yield* writeSkill(
+        path.join(input.userHome, ".gemini", "config", "skills", "user"),
+        "---\nname: user\n---\n",
+      );
+      const projectSkill = yield* writeSkill(
+        path.join(input.cwd, ".agents", "skills", "project"),
+        "---\nname: project\n---\n",
+      );
+      yield* fileSystem.makeDirectory(path.join(input.profileDirectory, "config"), {
+        recursive: true,
+      });
+      yield* fileSystem.writeFileString(
+        path.join(input.profileDirectory, "config", "config.json"),
+        " ".repeat(1_000_001),
+      );
+
+      assert.deepEqual(yield* discoverAntigravitySkills(input), [
+        { name: "project", path: projectSkill, scope: "project", enabled: true },
+        { name: "user", path: userSkill, scope: "user", enabled: true },
+      ]);
+    }),
+  );
+
+  it.effect.skipIf(!symlinksSupported)(
+    "reads skills from enabled user plugins before the profile links them",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const input = yield* makeWorkspace();
+        const config = path.join(input.userHome, ".gemini", "config");
+        const profileConfig = path.join(input.profileDirectory, "config");
+        for (const [plugin, manifest, text] of [
+          ["on", "plugin.json"],
+          ["ag", ".antigravity-plugin/plugin.json"],
+          ["gem", ".gemini-plugin/plugin.json"],
+          ["off", "plugin.json"],
+          ["bare", undefined],
+          ["profile-off", "plugin.json"],
+          ["shadowed", "plugin.json"],
+          ["invalid", "plugin.json", "{"],
+          ["string-flag", "plugin.json", '{"disabled":"yes"}'],
+          ["null-flag", "plugin.json", '{"disabled":null}'],
+          ["default-off", "plugin.json", '{"disabled":true}'],
+          ["re-enabled", ".gemini-plugin/plugin.json", '{"disabled":true}'],
+          ["profile-blocked", "plugin.json", '{"disabled":true}'],
+        ] as const) {
+          const directory = path.join(config, "plugins", plugin);
+          yield* writeSkill(path.join(directory, "skills", plugin), `---\nname: ${plugin}\n---\n`);
+          if (manifest !== undefined) {
+            yield* fileSystem.makeDirectory(path.dirname(path.join(directory, manifest)), {
+              recursive: true,
+            });
+            yield* fileSystem.writeFileString(path.join(directory, manifest), text ?? "{}");
+          }
+        }
+        yield* fileSystem.writeFileString(
+          path.join(config, "config.json"),
+          JSON.stringify({
+            plugins: {
+              off: { enabled: false },
+              "re-enabled": { enabled: true },
+              "profile-blocked": { enabled: true },
+            },
+          }),
+        );
+        yield* writeSkill(
+          path.join(profileConfig, "plugins", "shadowed", "skills", "own"),
+          "---\nname: profile-shadowed\n---\n",
+        );
+        yield* fileSystem.writeFileString(
+          path.join(profileConfig, "plugins", "shadowed", "plugin.json"),
+          "{}",
+        );
+        yield* fileSystem.writeFileString(
+          path.join(profileConfig, "config.json"),
+          JSON.stringify({
+            plugins: { "profile-off": { enabled: false }, "profile-blocked": { enabled: false } },
+          }),
+        );
+        // A link from before "off" was disabled goes on the next launch.
+        yield* fileSystem.symlink(
+          path.join(config, "plugins", "off"),
+          path.join(profileConfig, "plugins", "off"),
+        );
+
+        assert.deepEqual(
+          (yield* discoverAntigravitySkills(input)).map(({ name, scope, displayName }) => [
+            name,
+            scope,
+            displayName,
+          ]),
+          [
+            ["ag", "user", "ag:ag"],
+            ["gem", "user", "gem:gem"],
+            ["null-flag", "user", "null-flag:null-flag"],
+            ["on", "user", "on:on"],
+            ["profile-shadowed", "user", "shadowed:profile-shadowed"],
+            ["re-enabled", "user", "re-enabled:re-enabled"],
+          ],
+        );
+      }),
+  );
+
+  it.effect.skipIf(!symlinksSupported)(
+    "ignores an old link from the profile's plugins folder to the user's",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const input = yield* makeWorkspace();
+        const config = path.join(input.userHome, ".gemini", "config");
+        for (const plugin of ["on", "off"]) {
+          yield* fileSystem.makeDirectory(path.join(config, "plugins", plugin), {
+            recursive: true,
+          });
+          yield* fileSystem.writeFileString(
+            path.join(config, "plugins", plugin, "plugin.json"),
+            "{}",
+          );
+        }
+        yield* fileSystem.writeFileString(
+          path.join(config, "config.json"),
+          JSON.stringify({ plugins: { off: { enabled: false } } }),
+        );
+        yield* fileSystem.makeDirectory(path.join(input.profileDirectory, "config"), {
+          recursive: true,
+        });
+        yield* fileSystem.symlink(
+          path.join(config, "plugins"),
+          path.join(input.profileDirectory, "config", "plugins"),
+        );
+
+        assert.deepEqual(
+          (yield* readAntigravityPlugins(input)).map(({ name }) => name),
+          ["on"],
+        );
+      }),
+  );
+
+  it.effect.each(["linux", "darwin"] as const)(
+    "shadows user plugins by profile folder name on %s",
+    (platform) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const input = yield* makeWorkspace();
+        for (const [plugins, plugin] of [
+          [path.join(input.userHome, ".gemini", "config", "plugins"), "Foo"],
+          [path.join(input.profileDirectory, "config", "plugins"), "foo"],
+        ] as const) {
+          yield* fileSystem.makeDirectory(path.join(plugins, plugin), { recursive: true });
+          yield* fileSystem.writeFileString(path.join(plugins, plugin, "plugin.json"), "{}");
+        }
+
+        assert.deepEqual(
+          (yield* readAntigravityPlugins(input).pipe(
+            Effect.provideService(HostProcess.Platform, platform),
+          )).map(({ name }) => name),
+          platform === "linux" ? ["Foo", "foo"] : ["foo"],
+        );
+      }),
   );
 
   it.effect("uses native root order for duplicate names", () =>

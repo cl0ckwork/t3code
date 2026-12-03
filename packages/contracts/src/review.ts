@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { GitRefName, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { GitRefName, NonBlankString, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { GitCommandError } from "./git.ts";
 import { VcsError } from "./vcs.ts";
 
@@ -43,7 +43,7 @@ export const ReviewDiffPreviewRequest = Schema.Struct({
    * One of the thread's repositories, for a project that covers several. The server accepts it
    * only inside the thread's workspace, its project's folders, or its task folder.
    */
-  repositoryCwd: Schema.optionalKey(TrimmedNonEmptyString),
+  repositoryCwd: Schema.optionalKey(NonBlankString),
   baseRef: Schema.optional(TrimmedNonEmptyString),
   mergeBase: Schema.optionalKey(ReviewMergeBase),
   commitSha: Schema.optional(TrimmedNonEmptyString),
@@ -58,7 +58,7 @@ export type ReviewDiffPreviewRequest = typeof ReviewDiffPreviewRequest.Type;
 
 /** VCS-internal input after the server has resolved the thread workspace. */
 export const ReviewDiffPreviewInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   baseRef: Schema.optional(GitRefName),
   // A branch-range file read reuses its preview's merge base instead of resolving it again.
   mergeBase: Schema.optionalKey(ReviewMergeBase),
@@ -76,14 +76,14 @@ export type ReviewDiffPreviewInput = typeof ReviewDiffPreviewInput.Type;
 /** Client request for the thread workspace's branch commits. */
 export const ReviewBranchCommitsRequest = Schema.Struct({
   threadId: ThreadId,
-  repositoryCwd: Schema.optionalKey(TrimmedNonEmptyString),
+  repositoryCwd: Schema.optionalKey(NonBlankString),
   baseRef: Schema.optional(TrimmedNonEmptyString),
 });
 export type ReviewBranchCommitsRequest = typeof ReviewBranchCommitsRequest.Type;
 
 /** VCS-internal input after the server has resolved the thread workspace. */
 export const ReviewBranchCommitsInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   baseRef: Schema.optional(GitRefName),
 });
 export type ReviewBranchCommitsInput = typeof ReviewBranchCommitsInput.Type;
@@ -130,7 +130,7 @@ export type ReviewDiffPreviewSource = typeof ReviewDiffPreviewSource.Type;
 /** Client request to expand a file in a live diff. */
 export const ReviewDiffFileContentsRequest = Schema.Struct({
   threadId: ThreadId,
-  repositoryCwd: Schema.optionalKey(TrimmedNonEmptyString),
+  repositoryCwd: Schema.optionalKey(NonBlankString),
   sourceKind: ReviewDiffPreviewSourceKind,
   changeType: ReviewDiffChangeType,
   baseRef: Schema.NullOr(TrimmedNonEmptyString),
@@ -142,7 +142,7 @@ export type ReviewDiffFileContentsRequest = typeof ReviewDiffFileContentsRequest
 
 /** VCS-internal input after the server has resolved the thread workspace. */
 export const ReviewDiffFileContentsInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   sourceKind: ReviewDiffPreviewSourceKind,
   changeType: ReviewDiffChangeType,
   baseRef: Schema.NullOr(GitRefName),
@@ -159,7 +159,7 @@ export const ReviewDiffFileContentsResult = Schema.Struct({
 export type ReviewDiffFileContentsResult = typeof ReviewDiffFileContentsResult.Type;
 
 export const ReviewDiffPreviewResult = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   generatedAt: Schema.DateTimeUtc,
   sources: Schema.Array(ReviewDiffPreviewSource),
   incomplete: Schema.optionalKey(Schema.Boolean),

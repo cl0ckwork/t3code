@@ -160,7 +160,10 @@ inline code literal. Upstream [#46750](https://github.com/pingdotgg/t3code/pull/
 code (web from the editor's code marks, mobile from a Markdown parse). None of them covers skill
 tokens, so the fork still owns inline-code skill literals, `/skill` chips, and the same rule in
 Claude dispatch. The fork's scanner also treats a backtick span still being typed as code; it ends
-at a blank line, matching upstream's paragraph rule.
+at a blank line, matching upstream's paragraph rule. Upstream
+[#48547](https://github.com/pingdotgg/t3code/pull/48547) declines a Claude steer that names a skill
+so it runs as the next turn; it reads mentions through `planClaudeSkillDispatch`, so a skill token
+inside code still steers.
 
 The parsing and inline-token contract is shared in
 [`composerInlineTokens.ts`](../../packages/shared/src/composerInlineTokens.ts) and

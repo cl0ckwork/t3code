@@ -1,7 +1,7 @@
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
+import type { FileDiffContentsLoader, FileDiffMetadata, SelectedLineRange } from "@pierre/diffs";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -31,6 +31,7 @@ import {
 import * as Schema from "effect/Schema";
 import { memo, type MouseEvent, useContext, useEffect, useRef, useState } from "react";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
+import { useSymbolPeek } from "./diffs/SymbolPeek";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
@@ -1019,7 +1020,7 @@ export default function DiffPanel({
     codeViewScroll.flush();
     codeViewReveal.flush();
   });
-  const revealDiffFile = (filePath: string) => {
+  const revealDiffFile = (filePath: string, range?: SelectedLineRange) => {
     const index = renderableFileEntries.findIndex(
       (candidate) => resolveFileDiffPath(candidate.fileDiff) === filePath,
     );
@@ -1032,7 +1033,7 @@ export default function DiffPanel({
       return next;
     });
     if (lazySource) requestFile(filePath);
-    codeViewReveal.request(file.fileKey);
+    codeViewReveal.request(file.fileKey, range);
     return true;
   };
 
@@ -1138,9 +1139,10 @@ export default function DiffPanel({
       </div>
     ) : null;
   };
-  const openDiffFile = (filePath: string) => {
+  const openDiffFile = (filePath: string, line?: number) => {
     const repositoryFile = repositoryFileTarget(filePath);
     openDiffFilePrimaryAction({
+      ...(line === undefined ? {} : { line }),
       // The file viewer reads below the thread's folder; a repository outside it opens in the editor.
       threadRef: repositoryFile?.threadPath === null ? null : panelThreadRef,
       filePath:
@@ -1166,6 +1168,31 @@ export default function DiffPanel({
       },
     });
   };
+  const symbolSearchCwd = gitCwd ?? activeCwd;
+  const symbolPeek = useSymbolPeek(
+    activeThread && symbolSearchCwd && canReadFiles
+      ? {
+          environmentId: activeThread.environmentId,
+          cwd: symbolSearchCwd,
+          // A commit's old side is its parent, which the diff does not name; that side searches the checkout.
+          ...(selectedCommitSha === null ? {} : { revisions: { additions: selectedCommitSha } }),
+          diffPaths: new Set(
+            renderableFileEntries.map((entry) => resolveFileDiffPath(entry.fileDiff)),
+          ),
+          onOpenMatch: (match, inDiff) => {
+            if (inDiff) {
+              revealDiffFile(match.path, {
+                start: match.lineNumber,
+                end: match.lineNumber,
+                side: "additions",
+              });
+            } else {
+              openDiffFile(match.path, match.lineNumber);
+            }
+          },
+        }
+      : null,
+  );
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
     if (lazySource && file) requestFile(resolveFileDiffPath(file.fileDiff));
@@ -2035,8 +2062,10 @@ export default function DiffPanel({
                       stickyHeaders: true,
                       onPostRender: flushCodeView,
                       ...(currentLoadDiffFiles ? { loadDiffFiles } : {}),
+                      ...(symbolPeek.onTokenClick ? { onTokenClick: symbolPeek.onTokenClick } : {}),
                     }}
                   />
+                  {symbolPeek.peek}
                 </div>
                 {fileTreeOpen ? (
                   <FileExplorerPane

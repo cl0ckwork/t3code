@@ -122,6 +122,7 @@ import { getDiffHeaderFileKey } from "../diffs/diffHeaderClick";
 import { FileExplorerPane } from "../files/FileExplorerPane";
 import { useCodeViewFileReveal } from "../diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "../diffs/useCodeViewScrollRestore";
+import { useSymbolPeek } from "../diffs/SymbolPeek";
 import { useHideTestFiles } from "../diffs/useHideTestFiles";
 import { diffFileTreeEntries } from "../diffs/diffFileTree.logic";
 import { StyledDiffCodeView } from "../diffs/StyledDiffCodeView";
@@ -1137,6 +1138,30 @@ function PullRequestCodeTab({
     codeViewReveal.request(item.id, range);
   };
 
+  const symbolRevision = commit ?? detail.headSha;
+  const symbolPeek = useSymbolPeek(
+    detail.workspaceRoot
+      ? {
+          environmentId,
+          cwd: detail.workspaceRoot,
+          // The base side's commit is not in the detail; it searches the checkout.
+          ...(symbolRevision !== undefined && /^[0-9a-f]{40}$/.test(symbolRevision)
+            ? { revisions: { additions: symbolRevision } }
+            : {}),
+          diffPaths: new Set(items.map((item) => resolveFileDiffPath(item.fileDiff))),
+          onOpenMatch: (match, inDiff) => {
+            if (inDiff) {
+              revealFile(match.path, {
+                start: match.lineNumber,
+                end: match.lineNumber,
+                side: "additions",
+              });
+            }
+          },
+        }
+      : null,
+  );
+
   const toggleAllFiles = () => {
     const shownTestKeys = annotatedFiles.flatMap((file) =>
       isTestChangedFile(file.path) ? [file.foldKey] : [],
@@ -1294,6 +1319,7 @@ function PullRequestCodeTab({
     enableLineSelection: canSelectLines && draft === null && !withheldRefetching,
     onGutterUtilityClick: beginComment,
     onLineSelectionEnd: beginComment,
+    ...(symbolPeek.onTokenClick ? { onTokenClick: symbolPeek.onTokenClick } : {}),
     onPostRender: (fileContainer: HTMLElement, instance: object) => {
       codeViewScroll.flush();
       codeViewReveal.flush();
@@ -2143,6 +2169,7 @@ function PullRequestCodeTab({
               renderAnnotation={renderAnnotation}
               unsafeCSSExtra={`${REPLACE_FILE_COUNTS_CSS}\n${CUT_LINES_CSS}`}
             />
+            {symbolPeek.peek}
           </FileViewedToggleContext>
         </div>
         {fileTreeOpen ? (

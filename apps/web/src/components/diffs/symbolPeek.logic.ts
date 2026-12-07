@@ -1,0 +1,120 @@
+import type { ProjectSymbolMatch } from "@t3tools/contracts";
+
+const IDENTIFIER = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
+// Words that are never worth a lookup: keywords and literals every language repeats.
+const SKIPPED_WORDS = new Set([
+  "abstract",
+  "any",
+  "as",
+  "async",
+  "await",
+  "bigint",
+  "boolean",
+  "break",
+  "case",
+  "catch",
+  "class",
+  "const",
+  "continue",
+  "declare",
+  "def",
+  "default",
+  "delete",
+  "do",
+  "elif",
+  "else",
+  "enum",
+  "export",
+  "extends",
+  "False",
+  "false",
+  "fn",
+  "for",
+  "from",
+  "func",
+  "function",
+  "get",
+  "if",
+  "impl",
+  "implements",
+  "import",
+  "in",
+  "instanceof",
+  "interface",
+  "keyof",
+  "lambda",
+  "let",
+  "match",
+  "mod",
+  "mut",
+  "never",
+  "new",
+  "nil",
+  "None",
+  "null",
+  "number",
+  "object",
+  "of",
+  "override",
+  "pass",
+  "private",
+  "protected",
+  "pub",
+  "public",
+  "readonly",
+  "return",
+  "satisfies",
+  "self",
+  "set",
+  "static",
+  "string",
+  "struct",
+  "super",
+  "switch",
+  "symbol",
+  "this",
+  "throw",
+  "trait",
+  "True",
+  "true",
+  "try",
+  "type",
+  "typeof",
+  "undefined",
+  "unknown",
+  "use",
+  "var",
+  "void",
+  "while",
+  "with",
+  "yield",
+]);
+
+const TEST_PATH = /(?:^|\/)(?:__tests__|tests?|spec)\/|[._-](?:test|spec)\.[^/]+$|_test\.go$/;
+
+export function symbolFromToken(tokenText: string): string | null {
+  const text = tokenText.trim();
+  return IDENTIFIER.test(text) && !SKIPPED_WORDS.has(text) && text.length <= 128 ? text : null;
+}
+
+/**
+ * The server already lists definitions, references, imports, then mentions in text. Within each kind, a file in
+ * the diff under review comes first, then a file beside the one clicked, then the rest; tests last.
+ */
+export function rankSymbolMatches(
+  matches: ReadonlyArray<ProjectSymbolMatch>,
+  diffPaths: ReadonlySet<string>,
+  fromPath: string,
+): Array<ProjectSymbolMatch> {
+  const folder = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/") + 1) : "";
+  const proximity = (match: ProjectSymbolMatch) =>
+    diffPaths.has(match.path) ? 0 : folder !== "" && match.path.startsWith(folder) ? 1 : 2;
+  const kindOrder = { definition: 0, reference: 1, import: 2, mention: 3 } as const;
+  const isTest = (match: ProjectSymbolMatch) => (TEST_PATH.test(match.path) ? 1 : 0);
+  return matches.toSorted(
+    (left, right) =>
+      kindOrder[left.kind] - kindOrder[right.kind] ||
+      isTest(left) - isTest(right) ||
+      proximity(left) - proximity(right),
+  );
+}

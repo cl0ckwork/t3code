@@ -15,6 +15,8 @@ import type {
   FilesystemBrowseInput,
   FilesystemBrowseResult,
   ProjectEntry,
+  ProjectFindSymbolInput,
+  ProjectFindSymbolResult,
   ProjectListEntriesInput,
   ProjectListEntriesResult,
   ProjectListIgnoredFilesInput,
@@ -24,6 +26,7 @@ import type {
   ProjectSearchEntriesInput,
   ProjectSearchEntriesResult,
 } from "@t3tools/contracts";
+import { PROJECT_FIND_SYMBOL_LIMIT } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isExplicitRelativePath, isNetworkPath, isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { normalizeSearchQuery, PATH_QUERY_PREFIX_PATTERN } from "@t3tools/shared/searchRanking";
@@ -32,6 +35,12 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import * as WorkspaceSearchIndex from "./WorkspaceSearchIndex.ts";
+import {
+  classifySymbolMatches,
+  definitionGrepPatterns,
+  parseGitGrepMatches,
+  symbolSearchFolder,
+} from "./symbolMatches.ts";
 
 export class WorkspaceEntriesWindowsPathUnsupportedError extends Schema.TaggedError<WorkspaceEntriesWindowsPathUnsupportedError>()(
   "WorkspaceEntriesWindowsPathUnsupportedError",
@@ -114,6 +123,9 @@ export class WorkspaceEntries extends Context.Service<
     readonly searchContents: (
       input: ProjectSearchContentsInput,
     ) => Effect.Effect<ProjectSearchContentsResult, WorkspaceEntriesError>;
+    readonly findSymbol: (
+      input: ProjectFindSymbolInput,
+    ) => Effect.Effect<ProjectFindSymbolResult, WorkspaceEntriesError>;
     readonly refresh: (cwd: string, mode?: "passive") => Effect.Effect<void>;
   }
 >()("t3/workspace/WorkspaceEntries") {}
@@ -413,6 +425,191 @@ export const make = Effect.gen(function* () {
     return matches
       .filter((candidate) => candidate !== null)
       .map((candidate): ProjectEntry => ({ path: candidate, kind: "file" }));
+  });
+
+  // Commits whose fetch failed, so each peek at a missing commit does not go back to the network.
+  const unfetchableRevisions = new Set<string>();
+  const hasCommit = (cwd: string, revision: string) =>
+    vcsProcess
+      .run({
+        operation: "WorkspaceEntries.findSymbol.hasCommit",
+        command: "git",
+        args: ["cat-file", "-e", `${revision}^{commit}`],
+        cwd,
+        allowNonZeroExit: true,
+      })
+      .pipe(
+        Effect.map((result) => result.exitCode === 0),
+        Effect.orElseSucceed(() => false),
+      );
+  // A pull request's head is often not local; any remote that serves it is enough to search it.
+  const ensureCommit = Effect.fn("WorkspaceEntries.findSymbol.ensureCommit")(function* (
+    cwd: string,
+    revision: string,
+  ) {
+    if (yield* hasCommit(cwd, revision)) return true;
+    const key = `${cwd}\0${revision}`;
+    if (unfetchableRevisions.has(key)) return false;
+    const remotes = yield* vcsProcess
+      .run({
+        operation: "WorkspaceEntries.findSymbol.remotes",
+        command: "git",
+        args: ["remote"],
+        cwd,
+      })
+      .pipe(
+        Effect.map((result) => result.stdout.split("\n").filter((name) => name.length > 0)),
+        Effect.orElseSucceed((): Array<string> => []),
+      );
+    for (const remote of remotes) {
+      yield* vcsProcess
+        .run({
+          operation: "WorkspaceEntries.findSymbol.fetch",
+          command: "git",
+          args: ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--", remote, revision],
+          cwd,
+          allowNonZeroExit: true,
+          timeoutMs: 60_000,
+        })
+        .pipe(Effect.ignore);
+      if (yield* hasCommit(cwd, revision)) return true;
+    }
+    unfetchableRevisions.add(key);
+    return false;
+  });
+
+  const findSymbol: WorkspaceEntries["Service"]["findSymbol"] = Effect.fn(
+    "WorkspaceEntries.findSymbol",
+  )(function* (input) {
+    const workspaceRoot = yield* normalizeWorkspaceRoot(input.cwd);
+    // Diff paths are relative to the repository root, and a project can be a folder inside it.
+    const cwd = yield* vcsProcess
+      .run({
+        operation: "WorkspaceEntries.findSymbol.repositoryRoot",
+        command: "git",
+        args: ["rev-parse", "--show-toplevel"],
+        cwd: workspaceRoot,
+        allowNonZeroExit: true,
+      })
+      .pipe(
+        Effect.map((result) =>
+          result.exitCode === 0 && result.stdout.trim().length > 0
+            ? result.stdout.trim()
+            : workspaceRoot,
+        ),
+        Effect.orElseSucceed(() => workspaceRoot),
+      );
+    const limit = PROJECT_FIND_SYMBOL_LIMIT;
+    const revision =
+      input.revision !== undefined && (yield* ensureCommit(cwd, input.revision))
+        ? input.revision
+        : undefined;
+    const grep = (
+      label: string,
+      matchArgs: ReadonlyArray<string>,
+      pathspecs: ReadonlyArray<string>,
+      maxPerFile: number,
+    ) =>
+      vcsProcess
+        .run({
+          operation: `WorkspaceEntries.findSymbol.${label}`,
+          command: "git",
+          args: [
+            "-c",
+            "core.quotePath=false",
+            "-c",
+            "grep.fullName=false",
+            "-c",
+            "submodule.recurse=false",
+            "grep",
+            ...(revision === undefined ? ["--untracked"] : []),
+            "--no-color",
+            "-I",
+            "-n",
+            "-z",
+            "-m",
+            String(maxPerFile),
+            ...matchArgs,
+            ...(revision === undefined ? [] : [revision]),
+            "--",
+            ...pathspecs,
+          ],
+          cwd,
+          allowNonZeroExit: true,
+          timeoutMs: 30_000,
+          maxOutputBytes: 2 * 1024 * 1024,
+          outputMode: "truncate",
+          appendTruncationMarker: false,
+        })
+        .pipe(
+          Effect.map((result) =>
+            result.exitCode <= 1
+              ? Option.some({
+                  matches: parseGitGrepMatches(result.stdout, revision, result.stdoutTruncated),
+                  truncated: result.stdoutTruncated,
+                })
+              : Option.none(),
+          ),
+          Effect.orElseSucceed(() => Option.none()),
+        );
+    const wordArgs = ["-w", "-F", "-e", input.symbol];
+    const nearFolder = symbolSearchFolder(input.nearPath);
+    // A common name fills the cap in path order, so definitions and the clicked file's folder
+    // are searched first and cannot be cut off by matches elsewhere.
+    const [definitions, near, everywhere] = yield* Effect.all(
+      [
+        grep(
+          "definitions",
+          // PCRE: git's ERE engine takes seconds on the minified lines a repository can hold. A git
+          // built without PCRE fails this pass, and the other two still answer.
+          ["-P", ...definitionGrepPatterns(input.symbol).flatMap((pattern) => ["-e", pattern])],
+          [],
+          5,
+        ),
+        nearFolder === null
+          ? Effect.succeedNone
+          : grep("near", wordArgs, [`:(literal)${nearFolder}`], 20),
+        grep("everywhere", wordArgs, [], 10),
+      ],
+      { concurrency: "unbounded" },
+    );
+    if (Option.isSome(everywhere)) {
+      const seen = new Set<string>();
+      const merged = [definitions, near, everywhere]
+        .flatMap((result) => (Option.isSome(result) ? result.value.matches : []))
+        .filter((match) => {
+          const key = `${match.path}\0${match.lineNumber}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      return {
+        snapshot: revision === undefined ? ("checkout" as const) : ("revision" as const),
+        matches: classifySymbolMatches(input.symbol, merged.slice(0, limit)),
+        truncated: everywhere.value.truncated || merged.length > limit,
+      };
+    }
+    // Not a git repository: the workspace index searches it.
+    const result = yield* searchContents({
+      cwd,
+      query: input.symbol,
+      limit,
+      caseSensitive: true,
+      wholeWord: true,
+      useRegex: false,
+    });
+    return {
+      snapshot: "checkout" as const,
+      matches: classifySymbolMatches(
+        input.symbol,
+        result.matches.map(({ path, lineNumber, lineContent }) => ({
+          path,
+          lineNumber,
+          lineContent,
+        })),
+      ),
+      truncated: result.truncated,
+    };
   });
 
   const searchContents: WorkspaceEntries["Service"]["searchContents"] = Effect.fn(
@@ -761,7 +958,15 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  return WorkspaceEntries.of({ browse, list, listIgnoredFiles, refresh, search, searchContents });
+  return WorkspaceEntries.of({
+    browse,
+    list,
+    listIgnoredFiles,
+    refresh,
+    search,
+    searchContents,
+    findSymbol,
+  });
 });
 
 export const layer = Layer.effect(WorkspaceEntries, make).pipe(

@@ -75,6 +75,10 @@ issues the thread/project-scoped requests only when the connected host advertise
 capability. Otherwise it keeps the safety boundary and explains that the host needs an update;
 it does not make an unrelated live-diff request or scan the launch directory.
 
+Upstream's trial React Nitro client (`apps/mobile-nitro`) follows the same rule: its review screen
+and composer skill refresh send the thread/project and check both capabilities. The fork's composer skill rules (inline-code
+literals, `/skill` chips) are not ported there.
+
 ## Workspace-scoped provider skills
 
 T3 Code's provider snapshot is global process state, but a repository skill belongs to the active

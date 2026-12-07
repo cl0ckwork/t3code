@@ -297,6 +297,11 @@ The mechanism is intentionally local to the detail panel:
   [`PullRequestActionsMenu.tsx`](../../apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx),
   which renders the amber dot and the `Refresh (update available)` label.
 
+Upstream [#48507](https://github.com/pingdotgg/t3code/pull/48507) loads PR activity only for a
+tab that shows it (`loadActivity`) and, on a new revision, also bumps the code refresh token in
+render. The fork keeps its revision effect instead (so a background read never reloads the diff)
+and refreshes activity only when `loadActivity` is set.
+
 Do not turn an automatic read into a code refresh. A stale toast is scoped to its PR and closes
 when the reader navigates away, so it cannot refresh a different PR later.
 

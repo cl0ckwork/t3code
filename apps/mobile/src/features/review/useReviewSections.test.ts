@@ -3,7 +3,8 @@ import { expect, it, vi } from "vite-plus/test";
 
 const sessionAtom = vi.hoisted(() => ({}));
 
-vi.mock("@effect/atom-react", () => ({
+vi.mock("@effect/atom-react", async () => ({
+  RegistryContext: undefined,
   useAtomValue: (atom: unknown) => (atom === "turn-diffs" ? {} : []),
 }));
 vi.mock("@t3tools/client-runtime/state/thread-checkpoints", () => ({
@@ -22,6 +23,7 @@ vi.mock("../../state/presentation", () => ({
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
   useMemo: <T>(factory: () => T) => factory(),
+  useContext: () => undefined,
 }));
 // The hook runs outside a GT provider, so its resolver falls back to English.
 vi.mock("gt-react-native", async (importOriginal) => {

@@ -143,6 +143,10 @@ export const make = Effect.gen(function* () {
       ...(input.sourceKind === undefined ? {} : { sourceKind: input.sourceKind }),
       ...(input.trackedOnly === undefined ? {} : { trackedOnly: input.trackedOnly }),
       ...(input.completionToken === undefined ? {} : { completionToken: input.completionToken }),
+      ...(input.completionDelta === undefined ? {} : { completionDelta: input.completionDelta }),
+      ...(input.includeFileFingerprints === undefined
+        ? {}
+        : { includeFileFingerprints: input.includeFileFingerprints }),
       ...(input.metadataOnly === undefined ? {} : { metadataOnly: input.metadataOnly }),
       ...(input.file === undefined ? {} : { file: input.file }),
     };

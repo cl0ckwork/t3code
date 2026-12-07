@@ -1,4 +1,5 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
+import { collectComposerInlineTokens } from "@t3tools/shared/composerInlineTokens";
 
 /**
  * Claude expands one skill per message only when `/name` starts the text block.
@@ -6,7 +7,10 @@ import type { ServerProviderSkill } from "@t3tools/contracts";
  * https://github.com/anthropics/claude-code/issues/87113
  */
 
-import { collectComposerInlineTokens } from "@t3tools/shared/composerInlineTokens";
+/** Markdown code stays literal here too, matching `planClaudeSkillDispatch`. */
+export function hasClaudeSkillMention(text: string): boolean {
+  return collectComposerInlineTokens(`${text} `).some((token) => token.type === "skill");
+}
 
 export type ClaudeSkillTarget = Pick<ServerProviderSkill, "path" | "userInvocationOnly">;
 

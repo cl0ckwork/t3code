@@ -230,6 +230,12 @@ the `project` mode, so the fork keeps its grouping, but the two never stack: whi
 sidebar is on, the effective grouping is `none` and the grouping controls are hidden. The stored
 choice returns when the boring sidebar is turned off.
 
+Upstream's experimental thread groups ([#51000](https://github.com/pingdotgg/t3code/pull/51000),
+a per-machine Labs setting) are user-made sets of related threads, not derived buckets, so they do
+not replace this grouping. While a fork grouping is on, the fork draws Active and Settled rows in
+its own groups and skips upstream's group headers there, so no thread draws twice. Upstream groups
+still show in Pinned, Working, and Snoozed, and everywhere when the grouping is `none`.
+
 Upstream lifecycle shelves stay structurally above grouping:
 
 - **Pinned**, **Working**, and **Snoozed** preserve their own membership, controls, counts, and

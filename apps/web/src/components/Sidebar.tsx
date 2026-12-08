@@ -77,16 +77,11 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
-import { fileBasename } from "@t3tools/shared/path";
-import { WorktreeColorDot } from "./WorktreeColorDot";
 import {
-  ArrowDownUpIcon,
   CheckIcon,
   ChevronDownIcon,
   FolderIcon,
-  ListTreeIcon,
   FolderPlusIcon,
   PlusIcon,
   SettingsIcon,
@@ -156,7 +151,7 @@ import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
-import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
+import { useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -220,7 +215,6 @@ import {
   deleteSelectedThreadEntries,
   ADD_PROJECT_SCOPE_ITEM_VALUE,
   filterSidebarProjectScopeItems,
-  groupSidebarThreads,
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
   orderItemsByPreferredIds,
@@ -238,12 +232,9 @@ import {
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
   sidebarThreadKeyAtY,
-  sidebarThreadActivityTimestamp,
   useSnoozeWakeClock,
   threadShortcutContext,
   useThreadJumpHintsVisible,
-  SIDEBAR_THREAD_GROUPING_LABELS,
-  SIDEBAR_THREAD_GROUP_ORDER_LABELS,
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
@@ -287,7 +278,6 @@ import {
   useComboboxFilter,
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
-import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/menu";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -998,11 +988,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
-  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
-  const storedSidebarThreadGrouping = useClientSettings((s) => s.sidebarThreadGrouping);
-  // Boring sidebar folders own active rows; a second grouping would list each thread twice.
-  const sidebarThreadGrouping = boringSidebarEnabled ? "none" : storedSidebarThreadGrouping;
-  const sidebarThreadGroupOrder = useClientSettings((s) => s.sidebarThreadGroupOrder);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const {
@@ -1068,6 +1053,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       );
     },
   });
+  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
   const newThreadContext = useHandleNewThread();
@@ -1771,10 +1757,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       toggleThreadSelection(threadKey, openThreadKey);
       return;
     }
-    // Group headers change the visible row order, while the selection store
-    // intentionally retains the canonical ungrouped order. Do not turn a
-    // visible range into a different canonical range.
-    if (event.shiftKey && sidebarThreadGrouping === "none") {
+    if (event.shiftKey) {
       event.preventDefault();
       rangeSelectTo(threadKey, orderedThreadKeysRef.current, openThreadKey);
       return;
@@ -2075,9 +2058,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const startActionSweep = useStableCallback(
     (threadRef: ScopedThreadRef, action: SidebarSweepAction, event: PointerEvent) => {
-      // Sweep selection resolves against the canonical list, not the grouped
-      // DOM. A grouped sidebar must keep the single-row action behavior.
-      if (sidebarThreadGrouping !== "none") return;
       const originKey = scopedThreadKey(threadRef);
       const originSection = sectionByThreadKeyRef.current.get(originKey);
       const canApply = (key: string) => {
@@ -2129,24 +2109,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       });
     },
   );
-  const groupSidebarShelf = (groupThreads: readonly EnvironmentThreadShell[]) =>
-    groupSidebarThreads({
-      grouping: sidebarThreadGrouping,
-      groupOrder: sidebarThreadGroupOrder,
-      threads: groupThreads,
-      getProject: (thread) => {
-        const project = projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
-        return project ? { title: project.title, workspaceRoot: project.workspaceRoot } : null;
-      },
-      getWorkspaceLabel: (path) => fileBasename(path) || path,
-      getStatus: (thread) => resolveThreadListStatus(thread),
-      getActivityTimestamp: sidebarThreadActivityTimestamp,
-    });
-  const groupedThreadLists = {
-    active: groupSidebarShelf(activeThreads),
-    settled: groupSidebarShelf(renderedSettledThreads),
-  };
-
   // Release during render when server state catches up so canonical order appears in the same frame.
   if (
     optimisticDrop !== null &&
@@ -2356,12 +2318,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       .join("\n") ?? "",
     draftIds.join("\n"),
   ].join("\0");
-  // Group headers are not sortable rows. Disable list motion while grouping so
-  // its previous sortable baseline cannot leave stale header clones behind.
-  const listMotionAnimate =
-    sidebarThreadGrouping === "none" &&
-    dragState === null &&
-    sidebarListItems.length + draftIds.length > 0;
+  const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
@@ -2402,7 +2359,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : resolveDraggedSettledOrder(dragState, threadByKey, settledThreads);
   const sidebarSortingStrategy = createSidebarSortingStrategy({
     items: sidebarListItems,
-    enabled: sidebarThreadGrouping === "none" && !isContextDrag,
+    enabled: !isContextDrag,
     settledOrder: draggedSettledOrder,
     settledExpanded: settledShelfExpanded,
     settledVisibleCount,
@@ -3787,81 +3744,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   </ComboboxPopup>
                 </Combobox>
               }
-              controls={
-                boringSidebarEnabled ? undefined : (
-                  <>
-                    <Menu>
-                      <MenuTrigger
-                        render={<SidebarHeaderIconButton label={gt`Group sidebar sessions`} />}
-                      >
-                        <ListTreeIcon />
-                      </MenuTrigger>
-                      <MenuPopup align="end" className="min-w-44">
-                        <MenuRadioGroup
-                          value={sidebarThreadGrouping}
-                          onValueChange={(value) => {
-                            if (
-                              value === "none" ||
-                              value === "workspace" ||
-                              value === "project" ||
-                              value === "branch" ||
-                              value === "status"
-                            ) {
-                              updateClientSettings({ sidebarThreadGrouping: value });
-                            }
-                          }}
-                        >
-                          {(
-                            Object.entries(SIDEBAR_THREAD_GROUPING_LABELS) as Array<
-                              [typeof storedSidebarThreadGrouping, string]
-                            >
-                          ).map(([value, label]) => (
-                            <MenuRadioItem key={value} value={value} closeOnClick>
-                              {label}
-                            </MenuRadioItem>
-                          ))}
-                        </MenuRadioGroup>
-                      </MenuPopup>
-                    </Menu>
-                    <Menu>
-                      <MenuTrigger
-                        render={
-                          <SidebarHeaderIconButton
-                            label={
-                              sidebarThreadGrouping === "none"
-                                ? gt`Choose a session grouping first`
-                                : gt`Order sidebar groups`
-                            }
-                            disabled={sidebarThreadGrouping === "none"}
-                          />
-                        }
-                      >
-                        <ArrowDownUpIcon />
-                      </MenuTrigger>
-                      <MenuPopup align="end" className="min-w-44">
-                        <MenuRadioGroup
-                          value={sidebarThreadGroupOrder}
-                          onValueChange={(value) => {
-                            if (value === "recent_activity" || value === "name") {
-                              updateClientSettings({ sidebarThreadGroupOrder: value });
-                            }
-                          }}
-                        >
-                          {(
-                            Object.entries(SIDEBAR_THREAD_GROUP_ORDER_LABELS) as Array<
-                              [typeof sidebarThreadGroupOrder, string]
-                            >
-                          ).map(([value, label]) => (
-                            <MenuRadioItem key={value} value={value} closeOnClick>
-                              {label}
-                            </MenuRadioItem>
-                          ))}
-                        </MenuRadioGroup>
-                      </MenuPopup>
-                    </Menu>
-                  </>
-                )
-              }
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
@@ -4074,7 +3956,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           contextDrag={isContextDrag}
                           sortableDisabled={
                             renamingThreadKey === threadKey ||
-                            sidebarThreadGrouping !== "none" ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
                           }
@@ -4194,46 +4075,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onDraftContextMenu={handleDraftContextMenu}
                       />,
                     ];
-                    const appendGroups = (
-                      groups: typeof groupedThreadLists.active,
-                      section: "active" | "settled",
-                    ) => {
-                      for (const group of groups) {
-                        items.push(
-                          <li
-                            key={`thread-group:${section}:${group.key}`}
-                            data-thread-selection-safe
-                            className="mb-1 mt-3 flex items-center gap-2 px-2.5"
-                          >
-                            {sidebarThreadGrouping === "workspace" && group.threads[0] ? (
-                              <WorktreeColorDot
-                                environmentId={group.threads[0].environmentId}
-                                worktreePath={group.threads[0].worktreePath}
-                              />
-                            ) : null}
-                            <span className="min-w-0 truncate text-xs font-medium text-sidebar-muted-foreground">
-                              {group.label}
-                            </span>
-                            <span className="h-px flex-1 bg-sidebar-border/60" />
-                            <span className="text-3xs tabular-nums text-sidebar-muted-foreground/60">
-                              {group.threads.length}
-                            </span>
-                          </li>,
-                        );
-                        for (const thread of group.threads) {
-                          items.push(renderThreadRow(thread, section));
-                        }
-                      }
-                    };
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
-                        // Fork grouping draws Active and Settled members itself.
-                        if (
-                          sidebarThreadGrouping !== "none" &&
-                          (item.section === "active" || item.section === "settled")
-                        ) {
-                          continue;
-                        }
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
                         items.push(
@@ -4311,12 +4154,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
-                        if (
-                          sidebarThreadGrouping !== "none" &&
-                          (item.section === "active" || item.section === "settled")
-                        ) {
-                          continue;
-                        }
                         if (!item.hidden)
                           items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
                         continue;
@@ -4414,9 +4251,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               isDropTarget={dragTargetSection === "active"}
                             />,
                           );
-                          if (sidebarThreadGrouping !== "none") {
-                            appendGroups(groupedThreadLists.active, "active");
-                          }
                           break;
                         case "working-header":
                           items.push(
@@ -4484,9 +4318,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               isDropTarget={dragTargetSection === "settled"}
                             />,
                           );
-                          if (sidebarThreadGrouping !== "none") {
-                            appendGroups(groupedThreadLists.settled, "settled");
-                          }
                           break;
                       }
                     }

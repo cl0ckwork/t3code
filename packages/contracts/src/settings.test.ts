@@ -190,19 +190,13 @@ describe("ClientSettings quit confirmation", () => {
 });
 
 describe("ClientSettings sidebar", () => {
-  it("defaults to the current sidebar and session grouping preferences", () => {
-    const settings = decodeClientSettings({});
-    expect(settings.sidebarThreadGrouping).toBe("none");
-    expect(settings.sidebarThreadGroupOrder).toBe("recent_activity");
-  });
-
-  it("accepts supported session grouping preferences", () => {
-    expect(
-      decodeClientSettingsPatch({
-        sidebarThreadGrouping: "workspace",
-        sidebarThreadGroupOrder: "name",
-      }),
-    ).toMatchObject({ sidebarThreadGrouping: "workspace", sidebarThreadGroupOrder: "name" });
+  it("drops the retired session grouping keys", () => {
+    const decoded = decodeClientSettings({
+      sidebarThreadGrouping: "workspace",
+      sidebarThreadGroupOrder: "name",
+    });
+    expect(decoded).not.toHaveProperty("sidebarThreadGrouping");
+    expect(decoded).not.toHaveProperty("sidebarThreadGroupOrder");
   });
 
   it("drops the retired sidebar v2 beta keys, resetting everyone to the default", () => {

@@ -207,57 +207,12 @@ Upstream removed the composer context meter and its Labs toggle, so the fork's m
 went with it. Drop this section's code if Codex starts reporting post-compaction context, or if we accept
 upstream's choice to hide the reading until the next report.
 
-## Sidebar grouping and ordering
-
-The sidebar exposes grouping and ordering controls beside the project scope control. Grouping is a
-local client preference with `none`, `workspace`, `project`, `branch`, and `status` choices;
-groups can be ordered by recent activity or name. It deliberately is not a generic tag system:
-every session has one deterministic value for each grouping mode, so filtering, ordering, and
-drag-and-drop retain a clear owner.
-
-The derivation is in [`Sidebar.logic.ts`](../../apps/web/src/components/Sidebar.logic.ts), with
-settings types in [`settings.ts`](../../packages/contracts/src/settings.ts). The UI is in
-[`Sidebar.tsx`](../../apps/web/src/components/Sidebar.tsx).
-
-Workspace grouping is keyed by the persisted full worktree path, never its display label. Its label
-prefers one unambiguous, non-temporary branch reported by the threads in that workspace, falling
-back to the directory basename while branch creation is still pending or thread metadata conflicts.
-Do not rename a live worktree merely to improve this label: Git, persisted thread state, and a
-running provider may all hold its path.
-
-Upstream's opt-in boring sidebar (Settings) draws Active rows in project folders. It overlaps only
-the `project` mode, so the fork keeps its grouping, but the two never stack: while the boring
-sidebar is on, the effective grouping is `none` and the grouping controls are hidden. The stored
-choice returns when the boring sidebar is turned off.
-
-Upstream's experimental thread groups ([#51000](https://github.com/pingdotgg/t3code/pull/51000),
-a per-machine Labs setting) are user-made sets of related threads, not derived buckets, so they do
-not replace this grouping. While a fork grouping is on, the fork draws Active and Settled rows in
-its own groups and skips upstream's group headers there, so no thread draws twice. Upstream groups
-still show in Pinned, Working, and Snoozed, and everywhere when the grouping is `none`.
-
-Upstream lifecycle shelves stay structurally above grouping:
-
-- **Pinned**, **Working**, and **Snoozed** preserve their own membership, controls, counts, and
-  collapse behavior. A grouping never moves their rows into another shelf.
-- Grouping applies within ordinary **Active** rows and separately within **Settled** rows. Settled
-  retains its own shelf and settled-time ordering.
-
-Every visible thread must appear exactly once in exactly one shelf. Group headers render only for
-groups with members in that shelf, and their React keys include the shelf as well as the group key.
-Otherwise an unsettle can leave an empty header or two shelves can collide when they share a label.
-
-Group order by recent activity uses the most recent thread activity in each group, not insertion
-order. Drag/reorder and sweep interactions are disabled while grouping is enabled: their canonical
-sortable layout has no group headers, so letting it operate against grouped DOM can apply a drop to
-a different row. Ungrouped mode keeps the existing row and drag-release interactions.
-
 ## Worktree colours
 
 Several threads often work in one worktree. Each worktree gets a colour, always paired with a text
 label (its branch, or its folder while the branch is a temporary `t3/...` name). The chat header and
 every sidebar thread row carry a soft left-edge fade (`.worktree-fade`); the command palette tints
-its worktree icon; sidebar `workspace` groups show a dot. Upstream rows show the environment, not
+its worktree icon. Upstream rows show the environment, not
 the branch or a worktree icon, so a row's label is in its hover card. The fade is drawn only
 with background images inside `@layer components`, so row rings, focus rings, and the drag
 background still win. The selected row (`aria-current`) carries a stronger wash and edge so the

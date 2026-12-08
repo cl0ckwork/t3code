@@ -19,10 +19,7 @@ import {
   getFallbackThreadIdAfterDelete,
   pinOrderKeyBetween,
   resolveSidebarSweepKeys,
-  sidebarThreadActivityTimestamp,
   resolveThreadStatusPill,
-  groupSidebarThreads,
-  SIDEBAR_THREAD_GROUPING_LABELS,
   resolveSidebarDropTarget,
   sidebarMarkerId,
   planSidebarGroupMove,
@@ -51,118 +48,6 @@ import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
-
-describe("groupSidebarThreads", () => {
-  const project = { title: "Pogo", workspaceRoot: "/code/pogo" };
-  type GroupableThread = Pick<Thread, "environmentId" | "projectId" | "worktreePath" | "branch">;
-  const thread = (overrides: Partial<GroupableThread> = {}): GroupableThread => ({
-    environmentId: localEnvironmentId,
-    projectId: ProjectId.make("pogo"),
-    worktreePath: null,
-    branch: "main",
-    ...overrides,
-  });
-  const group = (
-    grouping: Parameters<typeof groupSidebarThreads>[0]["grouping"],
-    groupOrder: "recent_activity" | "name" = "name",
-  ) =>
-    groupSidebarThreads({
-      grouping,
-      groupOrder,
-      threads: [
-        thread({ worktreePath: "/code/pogo/.t3/worktrees/feature-a", branch: "zeta" }),
-        thread({ branch: "main" }),
-      ],
-      getProject: () => project,
-      getWorkspaceLabel: (path) => path.split("/").at(-1) ?? path,
-      getStatus: (candidate) => (candidate.branch === "main" ? "ready" : "working"),
-    });
-
-  it("keeps every thread in one workspace group", () => {
-    expect(group("workspace")).toEqual([
-      expect.objectContaining({ label: "Current checkout · Pogo" }),
-      expect.objectContaining({ label: "zeta" }),
-    ]);
-  });
-
-  it("falls back to the directory when thread branch metadata conflicts", () => {
-    const result = groupSidebarThreads({
-      grouping: "workspace" as const,
-      groupOrder: "recent_activity" as const,
-      threads: [
-        thread({ worktreePath: "/code/pogo/.t3/worktrees/t3-deadbeef", branch: "feature/a" }),
-        thread({ worktreePath: "/code/pogo/.t3/worktrees/t3-deadbeef", branch: "feature/b" }),
-      ],
-      getProject: () => project,
-      getWorkspaceLabel: (path) => path.split("/").at(-1) ?? path,
-      getStatus: () => "ready" as const,
-    });
-
-    expect(result).toEqual([expect.objectContaining({ label: "t3-deadbeef" })]);
-  });
-
-  it("keeps the directory fallback while a worktree branch is temporary", () => {
-    const result = groupSidebarThreads({
-      grouping: "workspace" as const,
-      groupOrder: "recent_activity" as const,
-      threads: [
-        thread({ worktreePath: "/code/pogo/.t3/worktrees/t3-deadbeef", branch: "t3/deadbeef" }),
-      ],
-      getProject: () => project,
-      getWorkspaceLabel: (path) => path.split("/").at(-1) ?? path,
-      getStatus: () => "ready" as const,
-    });
-
-    expect(result).toEqual([expect.objectContaining({ label: "t3-deadbeef" })]);
-  });
-
-  it("supports project, branch, and runtime-status dimensions", () => {
-    expect(group("project")).toEqual([
-      expect.objectContaining({ label: "Pogo", threads: expect.any(Array) }),
-    ]);
-    expect(group("branch").map((entry) => entry.label)).toEqual(["main", "zeta"]);
-    expect(group("status").map((entry) => entry.label)).toEqual(["Ready", "Working"]);
-    expect(SIDEBAR_THREAD_GROUPING_LABELS).toMatchObject({
-      workspace: "Workspace",
-      status: "Status",
-    });
-  });
-
-  it("keeps recent group order or sorts groups by name on request", () => {
-    expect(group("branch", "recent_activity").map((entry) => entry.label)).toEqual([
-      "zeta",
-      "main",
-    ]);
-    expect(group("branch", "name").map((entry) => entry.label)).toEqual(["main", "zeta"]);
-  });
-
-  it("orders recent groups by their newest member rather than source insertion order", () => {
-    const result = groupSidebarThreads({
-      grouping: "branch" as const,
-      groupOrder: "recent_activity" as const,
-      // Deliberately old-first: source list order must not decide group order.
-      threads: [thread({ branch: "old" }), thread({ branch: "recent" })],
-      getProject: () => project,
-      getWorkspaceLabel: (path) => path.split("/").at(-1) ?? path,
-      getStatus: () => "ready" as const,
-      getActivityTimestamp: (candidate) => (candidate.branch === "recent" ? 200 : 100),
-    });
-
-    expect(result.map((entry) => entry.label)).toEqual(["recent", "old"]);
-  });
-});
-
-describe("sidebarThreadActivityTimestamp", () => {
-  it("uses the first valid activity timestamp rather than letting malformed data reorder groups", () => {
-    expect(
-      sidebarThreadActivityTimestamp({
-        latestUserMessageAt: "not-a-date",
-        updatedAt: "2026-10-19T12:00:00.000Z",
-        createdAt: "2026-10-19T11:00:00.000Z",
-      }),
-    ).toBe(Date.parse("2026-10-19T12:00:00.000Z"));
-  });
-});
 
 describe("deleteSelectedThreadEntries", () => {
   const entries = [{ threadKey: "one" }, { threadKey: "two" }, { threadKey: "three" }] as const;

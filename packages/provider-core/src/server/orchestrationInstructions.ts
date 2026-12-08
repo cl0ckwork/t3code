@@ -7,6 +7,7 @@ export const t3CodeOrchestrationSections = (nativeSubagents = true): ReadonlyArr
 
 Ordinary coding tasks need no T3 tools.
 
+- Use T3 tools when they are the product-native way to do the work or help the user decide. Inspect the tool catalog; don't assume a tool is absent or invent a name.
 - ${
     nativeSubagents
       ? `Subagents: use your native tool when the child uses your provider, a model it offers and no settings beyond yours (Claude \`Agent\`, \`run_in_background:false\`; Codex \`spawn_agent\`, then wait). Use \`delegate_task\` for another provider's model, user-asked settings, a separate checkout (\`isolation:"worktree"\`), or \`delegate_task\` by name. A native type on another provider's model counts too. Background agent: \`delegate_task\`, never a background \`Agent\`.`
@@ -26,6 +27,7 @@ Ordinary coding tasks need no T3 tools.
 - T3 tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 
+- Show a chart, table, diagram, pseudocode, or mockup unasked when it says more than prose: a Markdown code block when small; for more than one screen, \`html_preview\` then \`html_render\` before the reply or question it supports. Don't restate it.
 - Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass an HTML file path or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];
@@ -60,6 +62,9 @@ export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS = deviceToolInstructions("");
 export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH = deviceToolInstructions(
   ` Load them with ToolSearch \`select:${T3_CODE_DEVICE_TOOLS.map((tool) => `mcp__t3-code__${tool}`).join(",")}\`.`,
 );
+
+// Fork: deferred html tools were rarely loaded, so Claude rendered few inline visuals.
+export const T3_CODE_HTML_TOOL_SEARCH_INSTRUCTIONS = `To show a visual inline, load both html tools in one call: ToolSearch \`select:mcp__t3-code__html_preview,mcp__t3-code__html_render\`.`;
 
 const T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS =
   "Deferred T3 tools: only core orchestration tools, `tool_search`, and `tool_call` are declared directly. For any T3 tool not declared directly (including `delegate_task` if omitted, or optional tools like `preview_*`, `device_*`, `html_preview`, `html_render`, `t3_thread_*`, `t3_project_*`, `t3_worktree_*`, pull requests, `schedule_task`, `request_secret`, etc.), call `tool_search` to get its schema and `tool_call({ name, arguments })` to run it.";

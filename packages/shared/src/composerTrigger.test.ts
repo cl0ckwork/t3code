@@ -101,6 +101,14 @@ describe("detectComposerTrigger", () => {
     });
   });
 
+  it("does not open composer menus inside Markdown code", () => {
+    const inlineCode = "Check `$eq";
+    expect(detectComposerTrigger(inlineCode, inlineCode.length)).toBeNull();
+
+    const fencedCode = "```json\n$eq";
+    expect(detectComposerTrigger(fencedCode, fencedCode.length)).toBeNull();
+  });
+
   it.each(["budget $9.99"])("does not open the skill menu for the amount in %j", (text) =>
     expect(detectComposerTrigger(text, text.length)).toBeNull(),
   );

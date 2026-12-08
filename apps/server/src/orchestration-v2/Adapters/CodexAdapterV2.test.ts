@@ -566,6 +566,82 @@ describe("CodexAdapterV2 fork boundary", () => {
   );
 });
 
+describe("CodexAdapterV2 skill mentions", () => {
+  it("attaches each selected skill once and keeps code-looking text literal", () => {
+    const resolved = CodexAdapterV2.resolveCodexSkillInputs({
+      text: "Use $review and $review with ` $eq ` then $ship",
+      skills: [
+        { name: "review", path: "/skills/review/SKILL.md", enabled: true },
+        { name: "ship", path: "/skills/ship/SKILL.md", enabled: true },
+      ],
+    });
+
+    assert.deepEqual(resolved, {
+      inputs: [
+        { type: "skill", name: "review", path: "/skills/review/SKILL.md" },
+        { type: "skill", name: "ship", path: "/skills/ship/SKILL.md" },
+      ],
+    });
+  });
+
+  it("blocks a selected skill that is missing or disabled at send time", () => {
+    assert.deepEqual(
+      CodexAdapterV2.resolveCodexSkillInputs({
+        text: "$review",
+        skills: [{ name: "review", path: "/skills/review/SKILL.md", enabled: false }],
+      }),
+      { missingSkillName: "review" },
+    );
+    assert.deepEqual(
+      CodexAdapterV2.resolveCodexSkillInputs({
+        text: "$review",
+        skills: [],
+      }),
+      { missingSkillName: "review" },
+    );
+  });
+
+  it("blocks a selected skill hidden by the thread's disabledSkills", () => {
+    assert.deepEqual(
+      CodexAdapterV2.resolveCodexSkillInputs({
+        text: "$Review $ship",
+        skills: [
+          { name: "Review", path: "/skills/review/SKILL.md", enabled: true },
+          { name: "ship", path: "/skills/ship/SKILL.md", enabled: true },
+        ],
+        disabledSkills: ["review"],
+      }),
+      { missingSkillName: "Review" },
+    );
+  });
+
+  it("only resolves selected skills from the requested workspace", () => {
+    const skill = {
+      name: "review",
+      path: "/other-workspace/.agents/skills/review/SKILL.md",
+      description: "Review",
+      enabled: true,
+      scope: "repo" as const,
+    };
+    assert.isUndefined(
+      CodexAdapterV2.codexSkillsForWorkspace(
+        [{ cwd: "/other-workspace", errors: [], skills: [skill] }],
+        "/workspace",
+      ),
+    );
+    assert.deepEqual(
+      CodexAdapterV2.codexSkillsForWorkspace(
+        [
+          { cwd: "/other-workspace", errors: [], skills: [skill] },
+          { cwd: "/workspace", errors: [], skills: [] },
+        ],
+        "/workspace",
+      ),
+      [],
+    );
+  });
+});
+
 const DEFAULT_CODEX_SETTINGS = Schema.decodeSync(CodexSettings)({});
 const CHATGPT_SHARING_LIMIT_MESSAGE =
   "stream disconnected before completion: The ChatGPT user has reached their Subscription Sharing usage limit. Ask the user to try again after their usage limit resets or use an API key instead.";
@@ -671,6 +747,7 @@ function codexReplayPreamble(input: {
   readonly nativeTurnId: string;
   readonly prompt: string;
   readonly sentPrompt?: string;
+  readonly selectedSkills?: ReadonlyArray<{ readonly name: string; readonly path: string }>;
   readonly effort?: string;
   readonly interactionMode?: "plan" | "default";
   readonly turnPolicy?: Pick<
@@ -678,6 +755,46 @@ function codexReplayPreamble(input: {
     "approvalPolicy" | "sandboxPolicy"
   >;
 }): Array<CodexReplay.CodexAppServerReplayEntry> {
+  const skillsListEntries =
+    input.selectedSkills === undefined
+      ? []
+      : [
+          {
+            type: "expect_outbound" as const,
+            label: "skills/list",
+            frame: {
+              id: 3,
+              method: "skills/list",
+              params: { cwds: ["/workspace"], forceReload: true },
+            },
+          },
+          {
+            type: "emit_inbound" as const,
+            label: "skills/list",
+            frame: {
+              id: 3,
+              result: {
+                data: [
+                  {
+                    cwd: "/workspace",
+                    errors: [],
+                    skills: input.selectedSkills.map((skill) => ({
+                      ...skill,
+                      description: "Test skill",
+                      enabled: true,
+                      scope: "repo",
+                    })),
+                  },
+                ],
+              },
+            },
+          },
+        ];
+  const turnStartRequestId = input.selectedSkills === undefined ? 3 : 4;
+  const turnInput = [
+    { type: "text" as const, text: input.sentPrompt ?? input.prompt },
+    ...(input.selectedSkills ?? []).map((skill) => ({ type: "skill" as const, ...skill })),
+  ];
   return [
     {
       type: "expect_outbound",
@@ -760,15 +877,16 @@ function codexReplayPreamble(input: {
         },
       },
     },
+    ...skillsListEntries,
     {
       type: "expect_outbound",
       label: "turn/start",
       frame: {
-        id: 3,
+        id: turnStartRequestId,
         method: "turn/start",
         params: {
           threadId: input.nativeThreadId,
-          input: [{ type: "text", text: input.sentPrompt ?? input.prompt }],
+          input: turnInput,
           cwd: "/workspace",
           model: "gpt-5.4",
           approvalPolicy: "never",
@@ -791,7 +909,7 @@ function codexReplayPreamble(input: {
       type: "emit_inbound",
       label: "turn/start",
       frame: {
-        id: 3,
+        id: turnStartRequestId,
         result: { turn: makeCodexReplayTurn({ id: input.nativeTurnId, status: "inProgress" }) },
       },
     },
@@ -826,7 +944,7 @@ function withConfigReadBeforeTurnStart(
   let transcriptReads = 0;
   let previousOutbound: { readonly method: string; readonly id: number } | undefined;
   let failedMethod: string | undefined;
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     const frame = entry.type === "runtime_exit" ? undefined : entry.frame;
     if (!Predicate.isObject(frame) || typeof frame.id !== "number") {
       result.push(entry);
@@ -857,6 +975,13 @@ function withConfigReadBeforeTurnStart(
           { ...(params.cwd === undefined ? {} : { cwd: params.cwd }), includeLayers: false },
           { config: {}, origins: {} },
         ]);
+      }
+      // Selected skills resolve after the name is set and before the turn they belong to.
+      const namedTurnThreadId =
+        frame.method === "skills/list" ? nextTurnStartThreadId(entries, index) : undefined;
+      if (namedTurnThreadId !== undefined && !namedThreads.has(namedTurnThreadId)) {
+        namedThreads.add(namedTurnThreadId);
+        exchanges.push(["thread/name/set", { threadId: namedTurnThreadId, name: threadName }, {}]);
       }
       if (frame.method === "turn/start") {
         if (!namedThreads.has(params.threadId)) {
@@ -898,6 +1023,20 @@ function withConfigReadBeforeTurnStart(
     );
   }
   return result;
+}
+
+function nextTurnStartThreadId(
+  entries: ReadonlyArray<CodexReplay.CodexAppServerReplayEntry>,
+  from: number,
+): unknown {
+  for (const entry of entries.slice(from + 1)) {
+    if (entry.type !== "expect_outbound" || !Predicate.isObject(entry.frame)) continue;
+    if (entry.frame.method === "turn/steer") return undefined;
+    if (entry.frame.method === "turn/start" && Predicate.isObject(entry.frame.params)) {
+      return entry.frame.params.threadId;
+    }
+  }
+  return undefined;
 }
 
 function withConfigReads(
@@ -3314,6 +3453,113 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           },
         ],
       );
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  it.effect("sends currency-sigil skill mentions to Codex as $ mentions", () =>
+    Effect.gen(function* () {
+      const nativeThreadId = "skill-sigil-thread";
+      const nativeTurnId = "skill-sigil-turn";
+      const transcript = makeCodexReplayTranscript({
+        scenario: "skill-sigil-canonicalized",
+        entries: [
+          ...codexReplayPreamble({
+            nativeThreadId,
+            nativeTurnId,
+            prompt: "€review do it",
+            sentPrompt: "$review do it",
+            selectedSkills: [{ name: "review", path: "/skills/review/SKILL.md" }],
+          }),
+          {
+            type: "expect_outbound",
+            label: "skills/list/steer",
+            frame: {
+              id: 5,
+              method: "skills/list",
+              params: { cwds: ["/workspace"], forceReload: true },
+            },
+          },
+          {
+            type: "emit_inbound",
+            label: "skills/list/steer",
+            frame: {
+              id: 5,
+              result: {
+                data: [
+                  {
+                    cwd: "/workspace",
+                    errors: [],
+                    skills: [
+                      {
+                        name: "ship",
+                        path: "/skills/ship/SKILL.md",
+                        description: "Test skill",
+                        enabled: true,
+                        scope: "repo",
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+          {
+            type: "expect_outbound",
+            label: "turn/steer",
+            frame: {
+              id: 6,
+              method: "turn/steer",
+              params: {
+                clientUserMessageId: "message-skill-sigil-steer",
+                expectedTurnId: nativeTurnId,
+                input: [
+                  { type: "text", text: "then $ship it" },
+                  { type: "skill", name: "ship", path: "/skills/ship/SKILL.md" },
+                ],
+                threadId: nativeThreadId,
+              },
+            },
+          },
+          {
+            type: "emit_inbound",
+            label: "turn/steer",
+            frame: { id: 6, result: { turnId: nativeTurnId } },
+          },
+        ],
+      });
+      const harness = yield* makeCodexReplayHarness(transcript);
+      const turnInput = makeCodexTestTurnInput({
+        threadId: harness.threadId,
+        providerThread: harness.providerThread,
+        now: yield* DateTime.now,
+        attemptId: RunAttemptId.make("skill-sigil-attempt"),
+        text: "€review do it",
+      });
+      yield* harness.runtime.startTurn(turnInput);
+      yield* harness.runtime.steerTurn({
+        threadId: harness.threadId,
+        runId: turnInput.runId,
+        providerThread: harness.providerThread,
+        providerTurnId: (yield* IdAllocator.IdAllocatorV2).derive.providerTurn({
+          driver: CodexAdapterV2.CODEX_DRIVER_KIND,
+          nativeTurnId,
+        }),
+        message: {
+          ...turnInput.message,
+          messageId: MessageId.make("message-skill-sigil-steer"),
+          text: "then £ship it",
+        },
+      });
     }).pipe(
       Effect.scoped,
       Effect.provide(

@@ -14,12 +14,17 @@ vi.mock("../../state/use-composer-drafts", () => ({
   useComposerDraftSelection: () => null,
 }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "context-id" }));
-vi.mock("../../state/server", () => ({
-  serverEnvironment: {
-    providersValueAtom: vi.fn(),
-    refreshProviders: Symbol("refreshProviders"),
-  },
-}));
+vi.mock("../../state/server", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const config = Atom.make(null);
+  return {
+    serverEnvironment: {
+      configValueAtom: () => config,
+      providersValueAtom: vi.fn(),
+      refreshProviders: Symbol("refreshProviders"),
+    },
+  };
+});
 
 import { useComposerCommandMenu } from "./use-composer-command-menu";
 
@@ -34,6 +39,7 @@ it("/model clears only its trigger and opens the model picker", async () => {
       ownerKey: "draft",
       environmentId: null,
       projectCwd: null,
+      workspaceProjectId: null,
       selectedProviderStatus: null,
       hasThread: true,
       hasCompactableConversation: false,

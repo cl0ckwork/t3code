@@ -2318,9 +2318,9 @@ export function createServerEnvironmentAtoms<R, E>(
           .get(configValueAtom(environmentId))
           ?.providers.find((provider) => provider.instanceId === input.instanceId),
       execute: (input, registry, environmentId) => {
-        const { instanceId, cwd } = input;
+        const { instanceId, projectId } = input;
         const provider =
-          instanceId === undefined || cwd === undefined
+          instanceId === undefined || projectId === undefined
             ? undefined
             : registry
                 .get(configValueAtom(environmentId))
@@ -2340,8 +2340,10 @@ export function createServerEnvironmentAtoms<R, E>(
       },
       onSuccess: ({ environmentId, input }, registry, result, startedProvider) =>
         Effect.sync(() => {
-          const { instanceId, cwd } = input;
-          if (instanceId === undefined || cwd === undefined) return;
+          const { instanceId, projectId } = input;
+          if (instanceId === undefined || projectId === undefined) return;
+          // The request names a project, not a path; the reply carries only the
+          // snapshot for the workspace the server resolved.
           const refreshed = result.providers.find((provider) => provider.instanceId === instanceId);
           if (refreshed?.catalogDigest !== undefined) {
             const catalog = {
@@ -2355,6 +2357,8 @@ export function createServerEnvironmentAtoms<R, E>(
               catalog,
             ]);
           }
+          const cwd = refreshed?.workspaceSnapshots?.[0]?.cwd;
+          if (cwd === undefined) return;
           registry.update(fetchedWorkspaceSnapshotsAtom(environmentId), (current) =>
             recordFetchedWorkspaceSnapshot(
               current,
@@ -2370,7 +2374,8 @@ export function createServerEnvironmentAtoms<R, E>(
           JSON.stringify([
             environmentId,
             input.instanceId ?? null,
-            input.cwd ?? null,
+            input.projectId ?? null,
+            input.threadId ?? null,
             input.fresh ?? false,
             input.refreshModels ?? false,
             input.modelCatalogOnly ?? false,

@@ -57,6 +57,7 @@ import {
   readableFailure,
 } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
+import { LinearIcon } from "../Icons";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { useInlineActionConfirm } from "./useInlineActionConfirm";
@@ -66,6 +67,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 /** Everything else the reader can do with the pull request, behind the header's overflow button. */
 export function PullRequestActionsMenu({
+  linearUrl,
   environmentId,
   reference,
   pullRequestKey,
@@ -76,6 +78,7 @@ export function PullRequestActionsMenu({
   linkThreadRef,
   onThreadPickerOpenChange,
   refreshing,
+  codeIsStale,
   refreshFromHost,
   handoff,
   attachesToComposer,
@@ -93,6 +96,7 @@ export function PullRequestActionsMenu({
   onActingEnvironmentChange,
   can,
   autoMergeArmed,
+  mergeQueued,
   showsDraftToggle,
   showsMergeNow,
   showsAutoMerge,
@@ -110,6 +114,8 @@ export function PullRequestActionsMenu({
   openOnHostText,
   copyReference,
 }: {
+  /** The pull request's Linear issue; its items are left out when there is none. */
+  linearUrl: string | null;
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   pullRequestKey: string;
@@ -130,6 +136,8 @@ export function PullRequestActionsMenu({
   linkThreadRef: ScopedThreadRef | null;
   onThreadPickerOpenChange: (open: boolean) => void;
   refreshing: boolean;
+  /** A background read saw a newer revision; only an explicit refresh replaces the code review. */
+  codeIsStale: boolean;
   refreshFromHost: () => Promise<void>;
   handoff: string | null;
   attachesToComposer: boolean;
@@ -147,6 +155,7 @@ export function PullRequestActionsMenu({
   onActingEnvironmentChange: (environmentId: EnvironmentId) => void;
   can: (action: PullRequestAction) => boolean;
   autoMergeArmed: boolean;
+  mergeQueued: boolean;
   showsDraftToggle: boolean;
   showsMergeNow: boolean;
   showsAutoMerge: boolean;
@@ -228,18 +237,34 @@ export function PullRequestActionsMenu({
                           other: "pull request",
                         },
                       )}`
-                    : gt`More ${select(
-                        { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} actions`
+                    : codeIsStale
+                      ? gt`More ${select(
+                          { term: changeRequestTermKind(terminology) },
+                          {
+                            mr: "merge request",
+                            cr: "change request",
+                            other: "pull request",
+                          },
+                        )} actions; update available`
+                      : gt`More ${select(
+                          { term: changeRequestTermKind(terminology) },
+                          {
+                            mr: "merge request",
+                            cr: "change request",
+                            other: "pull request",
+                          },
+                        )} actions`
                 }
                 size="icon-xs"
                 variant="ghost-muted"
-              />
+              >
+                {codeIsStale ? (
+                  <span
+                    aria-hidden
+                    className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-warning ring-1 ring-background"
+                  />
+                ) : null}
+              </Button>
             }
           >
             {refreshing ? (
@@ -280,7 +305,11 @@ export function PullRequestActionsMenu({
         />
         <MenuItem disabled={refreshing} onClick={() => void refreshFromHost()}>
           <RefreshIcon size="sm" refreshing={refreshing} />
-          <T context="verb, menu item">Refresh</T>
+          {codeIsStale ? (
+            <T>Refresh (update available)</T>
+          ) : (
+            <T context="verb, menu item">Refresh</T>
+          )}
         </MenuItem>
         <MenuItem disabled={handoff !== null} onClick={askAboutPullRequest}>
           <MessageCircleQuestionIcon className="mt-1 size-3.5 shrink-0 self-start" />
@@ -410,7 +439,7 @@ export function PullRequestActionsMenu({
             {autoMergeArmed && can("disable-auto-merge") ? (
               <MenuItem disabled={actionPending} onClick={() => void perform("disable-auto-merge")}>
                 <PullRequestGlyph.merged className="size-3.5" />
-                <T>Disable auto-merge</T>
+                {mergeQueued ? <T>Remove from queue</T> : <T>Disable auto-merge</T>}
               </MenuItem>
             ) : showsAutoMerge ? (
               <MenuItem
@@ -520,6 +549,21 @@ export function PullRequestActionsMenu({
             {shortcutLabelForCommand(keybindings, "pullRequest.copyNumber")}
           </MenuShortcut>
         </MenuItem>
+        {linearUrl === null ? null : (
+          <>
+            <MenuSeparator />
+            <MenuItem onClick={(event) => void openLink(linearUrl, { event }).catch(console.error)}>
+              <LinearIcon className="size-3.5" />
+              <T>Open on Linear</T>
+            </MenuItem>
+            <MenuItem
+              onClick={() => copyReference(linearUrl, resolve(msg("Failed to copy Linear link")))}
+            >
+              <LinearIcon className="size-3.5" />
+              <T>Copy Linear link</T>
+            </MenuItem>
+          </>
+        )}
         {detail.state === "open" && can("close") ? (
           <>
             <MenuSeparator />

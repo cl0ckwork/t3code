@@ -1708,7 +1708,9 @@ export function useComposerSend(input: ComposerSendInput) {
             environmentId,
             input: {
               instanceId: ctxSelectedModelSelection.instanceId,
-              cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
+              // Fork: the server resolves the workspace from the project and thread, never a client path.
+              projectId: activeProject.id,
+              threadId: threadIdForSend,
               fresh: true,
             },
           });

@@ -2,8 +2,9 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import type {
   EnvironmentId,
-  ReviewDiffPreviewInput,
+  ReviewDiffPreviewRequest,
   ReviewDiffPreviewSource,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -22,7 +23,7 @@ const INITIAL_FILE_COUNT = 4;
 export function useReviewFilePatches({
   enabled = true,
   environmentId,
-  cwd,
+  threadId,
   source,
   baseRef,
   ignoreWhitespace,
@@ -32,19 +33,20 @@ export function useReviewFilePatches({
 }: {
   enabled?: boolean;
   environmentId: EnvironmentId | undefined;
-  cwd: string | undefined;
+  threadId: ThreadId | undefined;
   source: ReviewDiffPreviewSource | null;
   baseRef: string | null;
   ignoreWhitespace: boolean;
   theme: "light" | "dark";
   /** The preview the file list came from; a newer revision of it refreshes loaded patches. */
-  previewInput: ReviewDiffPreviewInput | undefined;
+  previewInput: ReviewDiffPreviewRequest | undefined;
   preview: RenderablePatch | null;
 }) {
   const registry = useContext(RegistryContext);
   const scope = JSON.stringify([
     environmentId,
-    cwd,
+    threadId,
+    previewInput?.repositoryCwd,
     source?.kind,
     source?.baseRef,
     source?.headRef,
@@ -62,7 +64,7 @@ export function useReviewFilePatches({
   const queries = enabled
     ? reviewFileQueries({
         environmentId,
-        cwd,
+        threadId,
         source,
         baseRef,
         ignoreWhitespace,
@@ -187,7 +189,7 @@ export function useReviewFilePatches({
 
 function reviewFileQueries({
   environmentId,
-  cwd,
+  threadId,
   source,
   baseRef,
   ignoreWhitespace,
@@ -196,11 +198,11 @@ function reviewFileQueries({
   requested,
 }: {
   environmentId: EnvironmentId | undefined;
-  cwd: string | undefined;
+  threadId: ThreadId | undefined;
   source: ReviewDiffPreviewSource | null;
   baseRef: string | null;
   ignoreWhitespace: boolean;
-  previewInput: ReviewDiffPreviewInput | undefined;
+  previewInput: ReviewDiffPreviewRequest | undefined;
   scope: string;
   requested: { scope: string; paths: string[] };
 }) {
@@ -210,7 +212,7 @@ function reviewFileQueries({
     ...(requested.scope === scope ? requested.paths : []),
   ]);
   const queries =
-    !environmentId || !cwd || !source
+    !environmentId || !threadId || !source
       ? []
       : files
           .flatMap((file, index) => (paths.has(file.path) ? [{ file, index }] : []))
@@ -221,7 +223,10 @@ function reviewFileQueries({
                 cacheKey: scope,
                 ...(previewInput ? { preview: previewInput } : {}),
                 request: {
-                  cwd,
+                  threadId,
+                  ...(previewInput?.repositoryCwd
+                    ? { repositoryCwd: previewInput.repositoryCwd }
+                    : {}),
                   ...(baseRef ? { baseRef } : {}),
                   ...(source.kind === "commit" ? { commitSha: source.id } : {}),
                   ...(source.mergeBase ? { mergeBase: source.mergeBase } : {}),

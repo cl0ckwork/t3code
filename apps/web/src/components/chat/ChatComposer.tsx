@@ -505,6 +505,7 @@ export interface ChatComposerProps {
   getShortcutContext: (eventTarget: EventTarget | null) => ShortcutMatchContext;
   terminalOpen: boolean;
   gitCwd: string | null;
+  workspaceProjectId: ProjectId | null;
   pullRequestProjectId: ProjectId | null;
   pullRequestRepository: string | null;
   threadPullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined;
@@ -674,6 +675,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     getShortcutContext,
     terminalOpen,
     gitCwd,
+    workspaceProjectId,
     pullRequestProjectId,
     pullRequestRepository,
     threadPullRequests,
@@ -1172,6 +1174,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     useProviderWorkspaceSnapshotRefresh({
       environmentId,
       gitCwd,
+      workspaceProjectId,
+      activeThreadId,
       instanceId: selectedProviderEntry?.instanceId,
     });
 
@@ -2921,7 +2925,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
         environmentId={environmentId}
-        workspaceCwd={gitCwd}
+        workspace={
+          gitCwd && workspaceProjectId
+            ? { cwd: gitCwd, projectId: workspaceProjectId, threadId: activeThreadId }
+            : null
+        }
         routeKind={typeof composerDraftTarget === "string" ? "draft" : routeKind}
         routeThreadRef={routeThreadRef}
         draftId={typeof composerDraftTarget === "string" ? composerDraftTarget : draftId}
@@ -4513,6 +4521,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     buildContextClipboardFragment={buildContextClipboardFragmentStable}
                     importContextFragment={importContextFragmentStable}
                     skills={selectedProviderSkills}
+                    renderSlashSkillChips={selectedProvider === "claudeAgent"}
                     className={cn(showMobilePendingAnswerActions && "max-sm:pb-12")}
                     onChange={onPromptChangeStable}
                     onCommandKeyDown={onComposerCommandKeyStable}

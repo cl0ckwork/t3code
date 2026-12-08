@@ -418,6 +418,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const environment = useEnvironmentPresentation(environmentId);
   const retryEnvironment = useRetryEnvironment();
   const isEnvironmentReady = environment.presentation?.connection.phase === "connected";
+  const supportsThreadScopedReviewDiffs =
+    environment.presentation?.serverConfig?.environment.capabilities.threadScopedReviewDiffs ===
+    true;
+  const threadScopedReviewDiffsUnavailable =
+    environment.presentation?.serverConfig !== null && !supportsThreadScopedReviewDiffs;
   const { draftMessage, draftContext } = useThreadDraftForThread({ environmentId, threadId });
   const reviewCache = useReviewCacheForThread({ environmentId, threadId });
   const { selectedThreadCwd } = useSelectedThreadWorktree();
@@ -433,6 +438,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
     isSelectedSectionPending,
   } = useReviewSections({
     enabled: isEnvironmentReady,
+    supportsThreadScopedReviewDiffs,
+    threadScopedReviewDiffsUnavailable,
     environmentId,
     threadId,
     reviewCache,
@@ -463,8 +470,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
     isPending: areFilePatchesPending,
   } = useReviewDiffData({
     threadKey: reviewCache.threadKey,
+    threadId,
     environmentId,
-    cwd: selectedThreadCwd,
     selectedSection,
     draftMessage,
     draftContext,

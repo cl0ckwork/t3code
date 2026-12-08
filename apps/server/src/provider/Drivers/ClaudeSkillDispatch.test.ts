@@ -37,6 +37,15 @@ describe("planClaudeSkillDispatch", () => {
     });
   });
 
+  it("leaves skill-looking text in Markdown code literal", () => {
+    expect(planClaudeSkillDispatch("`$review`", SKILLS)).toBeUndefined();
+    expect(planClaudeSkillDispatch("```sh\n$review\n```", SKILLS)).toBeUndefined();
+    expect(planClaudeSkillDispatch("```sh\n$review\n```\nthen $implement this", SKILLS)).toEqual({
+      leadingText: "```sh\n$review\n```\nthen /implement this",
+      commandText: "/implement this",
+    });
+  });
+
   it("bounds notes for repeated user-only skills and leaves the native dispatch unannotated", () => {
     const skills = new Map([
       ["interrogate", { path: skillPath("interrogate"), userInvocationOnly: true }],

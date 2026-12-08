@@ -13916,5 +13916,10 @@
   "58e50732a57c3e94": "Removido quando você sai do T3 Connect ou troca de conta.",
   "5a6ecd53c23f1ef1": [["address"], " · pareado diretamente"],
   "d26940b4c84bc412": "Não foi possível parear diretamente",
-  "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento."
+  "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
+  "9f5e0b2f6320d0e4": ["Na fila (#", ["position"], ")"],
+  "a8edc9a3b31cf829": "Remover da fila?",
+  "c868b348e6b2f4b0": "Remover da fila",
+  "7cd47d785929c136": "Atualize este host para ver os diffs do espaço de trabalho ao vivo.",
+  "fd0f01dc4bb5cde6": "Atualize este host para usar as skills do espaço de trabalho."
 }

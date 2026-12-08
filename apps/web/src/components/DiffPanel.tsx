@@ -334,6 +334,11 @@ export default function DiffPanel({
   const serverConfig = useAtomValue(
     serverEnvironment.configValueAtom(activeThread?.environmentId ?? null),
   );
+  // Live workspace diffs now use only a thread id. Do not fall back to the
+  // legacy client-cwd protocol when a newer client reaches an older host.
+  const supportsThreadScopedReviewDiffs =
+    serverConfig?.environment.capabilities.threadScopedReviewDiffs === true;
+  const reviewDiffHostUnavailable = serverConfig !== null && !supportsThreadScopedReviewDiffs;
   const onFileContextMenu = useFileContextMenuHandler(activeThread?.environmentId ?? null);
   const openInPreferredEditor = useOpenInPreferredEditor(
     activeThread?.environmentId ?? null,
@@ -420,6 +425,8 @@ export default function DiffPanel({
   const gitRepository =
     savedGitRepository ?? (threadFolderIsRepo ? null : (gitRepositories[0] ?? null));
   const gitCwd = gitRepositoryResolving ? null : (gitRepository?.cwd ?? activeCwd);
+  // Thread-scoped review requests carry only a selected repository; the server checks it.
+  const gitRepositoryCwd = gitRepository?.cwd;
   const isGitRepo = threadFolderIsRepo || gitRepository !== null;
   const turnDiffSummaries = useThreadCheckpointSummaries(routeThreadRef);
   const orderedTurnDiffSummaries = turnDiffSummaries.toSorted((left, right) => {
@@ -552,12 +559,13 @@ export default function DiffPanel({
     activeCheckpointDiff.data,
     activeCheckpointDiff.error === null,
   );
+  // Fork: thread-scoped review RPCs need a persisted thread; a draft has no server-side workspace yet.
   const branchDiffPreviewScopeKey =
-    canReadFiles && isGitSelection && activeThread && gitCwd
+    canReadFiles && supportsThreadScopedReviewDiffs && isGitSelection && serverThread
       ? JSON.stringify([
-          activeThread.environmentId,
-          panelThreadRef?.threadId ?? null,
-          gitCwd,
+          serverThread.environmentId,
+          serverThread.id,
+          gitRepositoryCwd ?? null,
           selectedBaseRef,
           selectedCommitSha,
           selectedGitScope,
@@ -565,9 +573,10 @@ export default function DiffPanel({
         ])
       : null;
   const branchDiffPreviewInput =
-    visible && canReadFiles && isGitSelection && activeThread && gitCwd
+    visible && canReadFiles && supportsThreadScopedReviewDiffs && isGitSelection && serverThread
       ? {
-          cwd: gitCwd,
+          threadId: serverThread.id,
+          ...(gitRepositoryCwd ? { repositoryCwd: gitRepositoryCwd } : {}),
           ...(selectedBaseRef ? { baseRef: selectedBaseRef } : {}),
           ...(selectedCommitSha !== null ? { commitSha: selectedCommitSha } : {}),
           ignoreWhitespace: diffIgnoreWhitespace,
@@ -582,7 +591,13 @@ export default function DiffPanel({
             : {}),
         }
       : undefined;
-  const canRefreshGitDiff = isGitRepo && isGitSelection && activeThread != null && gitCwd != null;
+  const canRefreshGitDiff =
+    canReadFiles &&
+    supportsThreadScopedReviewDiffs &&
+    !gitRepositoryResolving &&
+    isGitRepo &&
+    isGitSelection &&
+    activeThread != null;
   // The repository the preview reads; the same query as the thread folder's when they match.
   const gitCwdStatusQuery = useEnvironmentQuery(
     branchDiffPreviewInput && selectedCommitSha === null && activeThread && gitCwd
@@ -624,11 +639,12 @@ export default function DiffPanel({
   const workerPoolReady = useDiffWorkerPoolReady(useDiffWorkerPool());
   const branchDiffPreviewIsPending = useEnvironmentQueryRefresh(branchDiffPreviewAtom).isPending;
   const branchCommitsQuery = useEnvironmentQuery(
-    visible && isGitRepo && canReadFiles && activeThread && gitCwd
+    visible && isGitRepo && canReadFiles && supportsThreadScopedReviewDiffs && serverThread
       ? reviewEnvironment.branchCommits({
-          environmentId: activeThread.environmentId,
+          environmentId: serverThread.environmentId,
           input: {
-            cwd: gitCwd,
+            threadId: serverThread.id,
+            ...(gitRepositoryCwd ? { repositoryCwd: gitRepositoryCwd } : {}),
             ...(rememberedBaseRef ? { baseRef: rememberedBaseRef } : {}),
           },
         })
@@ -813,10 +829,11 @@ export default function DiffPanel({
         )
       : null;
   const currentLoadDiffFiles =
-    isGitSelection && activeThread && preview && selectedGitSource && canReadFiles
+    isGitSelection && serverThread && preview && selectedGitSource && canReadFiles
       ? createGitDiffFileContentsLoader(getDiffFileContents, {
-          environmentId: activeThread.environmentId,
-          cwd: preview.cwd,
+          environmentId: serverThread.environmentId,
+          threadId: serverThread.id,
+          repositoryCwd: gitRepositoryCwd,
           sourceKind: selectedGitSource.kind,
           baseRef: selectedGitSource.baseRef,
           headRef: selectedGitSource.headRef,
@@ -890,8 +907,8 @@ export default function DiffPanel({
     loadNextFiles,
   } = useReviewFilePatches({
     enabled: visible,
-    environmentId: activeThread?.environmentId,
-    cwd: preview?.cwd,
+    environmentId: serverThread?.environmentId,
+    threadId: serverThread?.id,
     source: lazySource,
     baseRef:
       selectedCommitSha !== null ? selectedBaseRef : (lazySource?.baseRef ?? selectedBaseRef),
@@ -1570,17 +1587,26 @@ export default function DiffPanel({
               }}
               autoHighlight
             >
-              <ComboboxTrigger
-                render={<Button variant="ghost-muted" size="xs" />}
-                className="min-w-9 max-w-48 shrink-0"
-                aria-label={gt`Change comparison target. Currently ${{ base: comparisonBaseRef }}`}
-              >
-                <span className="min-w-0 truncate">{comparisonBaseRef}</span>
-                <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-              </ComboboxTrigger>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <ComboboxTrigger
+                      render={<Button variant="ghost-muted" size="xs" />}
+                      className="min-w-9 max-w-80 shrink-0"
+                      aria-label={gt`Change comparison target. Currently ${{ base: comparisonBaseRef }}`}
+                    />
+                  }
+                >
+                  <span className="min-w-0 truncate">{comparisonBaseRef}</span>
+                  <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
+                </TooltipTrigger>
+                <TooltipPopup side="top" className="max-w-96 wrap-anywhere">
+                  {comparisonBaseRef}
+                </TooltipPopup>
+              </Tooltip>
               <ComboboxPopup
                 align="start"
-                className="w-72 min-w-0 max-w-[calc(100vw-1rem)] overflow-hidden"
+                className="w-max min-w-72 max-w-[min(40rem,calc(100vw-1rem))] overflow-hidden"
               >
                 <ComboboxSearchInput
                   placeholder={gt`Search refs...`}
@@ -1627,7 +1653,16 @@ export default function DiffPanel({
                         value={item}
                       >
                         <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center overflow-hidden">
-                          <span className="block min-w-0 truncate pe-2">{choice.label}</span>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={<span className="block min-w-0 truncate pe-2" />}
+                            >
+                              {choice.label}
+                            </TooltipTrigger>
+                            <TooltipPopup side="top" className="max-w-96 wrap-anywhere">
+                              {choice.label}
+                            </TooltipPopup>
+                          </Tooltip>
                           {hasBoth ? (
                             <div
                               className="flex justify-end"
@@ -1849,6 +1884,10 @@ export default function DiffPanel({
             {fileAccess.error ?? gt`This connection cannot read local diffs.`}
           </div>
         )
+      ) : selectedRunId === null && reviewDiffHostUnavailable ? (
+        <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
+          <T>Update this host to view live workspace diffs.</T>
+        </div>
       ) : (
         <>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">

@@ -24712,5 +24712,54 @@
   "cae9a2562d292fb2": "Usuwane po wylogowaniu z T3 Connect lub zmianie konta.",
   "d26940b4c84bc412": "Nie udało się sparować bezpośrednio",
   "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
-  "7fb949a3145125c8": "Parowanie…"
+  "7fb949a3145125c8": "Parowanie…",
+  "734f01e0d581d8d0": "Zaktualizuj tego hosta, aby wyświetlać diffy obszaru roboczego na żywo.",
+  "e6c351cbe347886d": "Wszystkie sesje",
+  "b893effb08f5b3e5": ["Bieżący checkout · ", ["title"]],
+  "e13121c85b52f04a": "Nieznany projekt",
+  "223b42d96bbfbadd": "Brak gałęzi",
+  "c6ab657513062f38": "Grupuj sesje na pasku bocznym",
+  "8f8ff98e6185927c": "Najpierw wybierz grupowanie sesji",
+  "a8a2f3ef8cad8ca7": "Kolejność grup na pasku bocznym",
+  "4edb551e8e04b910": [
+    "Worktree: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "24b6803802c24038": "Zmierzono przed ostatnią kompakcją. Zaktualizuje się przy następnym żądaniu do modelu.",
+  "7390f9c9624330e2": "Nie udało się skopiować linku do Linear",
+  "3be263daf4bfc87c": [
+    "Więcej akcji dla ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "; dostępna aktualizacja"
+  ],
+  "d71302993b0b5a14": "Odśwież (dostępna aktualizacja)",
+  "35823255cdbf2b79": "Otwórz w Linear",
+  "1a48c80e87a22912": "Kopiuj link do Linear",
+  "680ed33ec17490b5": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request zaktualizowany",
+        "mr": "Merge request zaktualizowany",
+        "other": "Pull request zaktualizowany"
+      }
+    ]
+  ],
+  "7b1611696429a600": "Odśwież, aby wczytać najnowszy diff.",
+  "4b05f8685065bf28": "Odśwież",
+  "ff2baf6f0c7dc24f": ["W kolejce (#", ["position"], ", ", ["state"], ")"],
+  "4cf2c06172e44cb5": "Kopiuj link do Linear",
+  "f0c290cc5b0974f2": "Otwórz w Linear"
 }

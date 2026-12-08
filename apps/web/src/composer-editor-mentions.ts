@@ -98,8 +98,14 @@ function collectModelTokens(text: string, inlineTokens: ReadonlyArray<ComposerIn
     .map((mention) => ({ ...mention, type: "model" as const }));
 }
 
-export function collectComposerPromptInlineTokens(text: string) {
-  const inlineTokens = collectComposerInlineTokens(text, { findMath: markdownMathRanges });
+export function collectComposerPromptInlineTokens(
+  text: string,
+  knownSlashSkillNames?: ReadonlySet<string>,
+) {
+  const inlineTokens = collectComposerInlineTokens(text, {
+    findMath: markdownMathRanges,
+    ...(knownSlashSkillNames ? { knownSlashSkillNames } : {}),
+  });
   const models = collectModelTokens(text, inlineTokens);
   const tokens =
     models.length === 0
@@ -122,13 +128,16 @@ export function collectComposerPromptInlineTokens(text: string) {
   ].sort((left, right) => left.start - right.start);
 }
 
-function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegment[] {
+function splitPromptTextIntoComposerSegments(
+  text: string,
+  knownSlashSkillNames?: ReadonlySet<string>,
+): ComposerPromptSegment[] {
   const segments: ComposerPromptSegment[] = [];
   if (!text) {
     return segments;
   }
 
-  const tokenMatches = collectComposerPromptInlineTokens(text);
+  const tokenMatches = collectComposerPromptInlineTokens(text, knownSlashSkillNames);
   let cursor = 0;
   for (const match of tokenMatches) {
     if (match.start < cursor) {
@@ -210,6 +219,9 @@ export function selectionTouchesMentionBoundary(
   });
 }
 
-export function splitPromptIntoComposerSegments(prompt: string): ComposerPromptSegment[] {
-  return splitPromptTextIntoComposerSegments(prompt);
+export function splitPromptIntoComposerSegments(
+  prompt: string,
+  knownSlashSkillNames?: ReadonlySet<string>,
+): ComposerPromptSegment[] {
+  return splitPromptTextIntoComposerSegments(prompt, knownSlashSkillNames);
 }

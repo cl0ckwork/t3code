@@ -18,8 +18,8 @@ import { lastReviewGitSectionsAtom, reviewEnvironment } from "../../state/review
 import { reviewTurnDiffText } from "@t3tools/client-runtime/state/thread-repositories";
 import { lastReviewTurnDiffsAtom } from "../../state/reviewTurnDiffs";
 import { environmentSession } from "../../state/session";
-import { useSelectedThreadProjection } from "../../state/use-thread-detail";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
+import { useSelectedThreadProjection } from "../../state/use-thread-detail";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { vcsEnvironment } from "../../state/vcs";
 import {
@@ -44,6 +44,11 @@ const NO_TURN_DIFFS_ATOM = Atom.make<Readonly<Record<number, string>>>({}).pipe(
 
 export function useReviewSections(input: {
   readonly enabled?: boolean;
+  /** New clients send thread-only review RPCs. Old hosts expect a client cwd,
+      so leave live workspace diffs unavailable rather than weakening that boundary. */
+  readonly supportsThreadScopedReviewDiffs?: boolean;
+  /** The host has published a config but does not support the safe review protocol. */
+  readonly threadScopedReviewDiffsUnavailable?: boolean;
   readonly environmentId?: EnvironmentId;
   readonly threadId?: ThreadId;
   readonly reviewCache: ReviewCacheForThread;
@@ -51,6 +56,7 @@ export function useReviewSections(input: {
   const { environmentId, reviewCache, threadId } = input;
   const messages = useMessages();
   const enabled = input.enabled ?? true;
+  const supportsThreadScopedReviewDiffs = input.supportsThreadScopedReviewDiffs === true;
   const fileAccessSession = useEnvironmentQuery(
     environmentId === undefined ? null : environmentSession.sessionStateAtom(environmentId),
   );
@@ -66,14 +72,19 @@ export function useReviewSections(input: {
   );
   const { canReadFiles } = fileAccess;
   const selectedThread = useSelectedThreadProjection();
-  const { selectedThreadCwd } = useSelectedThreadWorktree();
   const { selectedThreadProject } = useThreadSelection();
+  // Only a refetch key for the working-tree preview; the diff itself stays thread-scoped.
+  const { selectedThreadCwd } = useSelectedThreadWorktree();
   const atomRegistry = useContext(RegistryContext);
   const diffPreviewQuery = (sourceKind: ReviewGitSectionKind) =>
-    canReadFiles && enabled && environmentId !== undefined && selectedThreadCwd !== null
+    canReadFiles &&
+    supportsThreadScopedReviewDiffs &&
+    enabled &&
+    environmentId !== undefined &&
+    threadId !== undefined
       ? reviewEnvironment.diffPreview({
           environmentId,
-          input: { cwd: selectedThreadCwd, sourceKind },
+          input: { threadId, sourceKind },
         })
       : null;
   const gitStatus = useEnvironmentQuery(
@@ -93,8 +104,8 @@ export function useReviewSections(input: {
   );
   const branchPreview = useEnvironmentQuery(diffPreviewQuery("branch-range"));
   const lastGitSections = useAtomValue(
-    environmentId !== undefined && selectedThreadCwd !== null
-      ? lastReviewGitSectionsAtom(environmentId, selectedThreadCwd)
+    environmentId !== undefined && threadId !== undefined
+      ? lastReviewGitSectionsAtom(environmentId, threadId)
       : NO_GIT_SECTIONS_ATOM,
   );
 
@@ -191,7 +202,7 @@ export function useReviewSections(input: {
       activeTurnDiff.refresh();
       return;
     }
-    if (environmentId !== undefined && selectedThreadCwd !== null) {
+    if (supportsThreadScopedReviewDiffs && environmentId !== undefined && threadId !== undefined) {
       const refreshedKinds =
         selectedSection?.kind === "working-tree" || selectedSection?.kind === "branch-range"
           ? [selectedSection.kind]
@@ -199,7 +210,7 @@ export function useReviewSections(input: {
       for (const sourceKind of refreshedKinds) {
         reviewEnvironment.markDiffPreviewUserRefresh(atomRegistry, {
           environmentId,
-          input: { cwd: selectedThreadCwd, sourceKind },
+          input: { threadId, sourceKind },
         });
       }
     }
@@ -221,7 +232,10 @@ export function useReviewSections(input: {
     error:
       (selectedSection?.kind === "turn"
         ? activeTurnDiff.error
-        : (selectedGitPreview?.error ?? null)) ??
+        : (selectedGitPreview?.error ??
+          (input.threadScopedReviewDiffsUnavailable === true
+            ? messages(msg("Update this host to view live workspace diffs."))
+            : null))) ??
       (selectedSection === null && !fileAccess.isPending && !canReadFiles
         ? (fileAccess.error ?? messages(msg("This connection cannot read local diffs.")))
         : null),

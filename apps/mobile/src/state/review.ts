@@ -1,5 +1,5 @@
 import { createReviewEnvironmentAtoms } from "@t3tools/client-runtime/state/review";
-import type { EnvironmentId, ReviewDiffPreviewSource } from "@t3tools/contracts";
+import type { EnvironmentId, ReviewDiffPreviewSource, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
 
@@ -7,7 +7,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 
 const EMPTY_GIT_SECTIONS = Object.freeze<ReadonlyArray<ReviewDiffPreviewSource>>([]);
 
-// The last answered preview per worktree, so review keeps showing git sections while the live
+// The last answered preview per thread workspace, so review keeps showing git sections while the live
 // query is not mounted. useReviewSections still hides them unless the session grants file reads.
 const lastGitSectionsFamily = Atom.family((key: string) =>
   Atom.make(EMPTY_GIT_SECTIONS).pipe(
@@ -16,14 +16,14 @@ const lastGitSectionsFamily = Atom.family((key: string) =>
   ),
 );
 
-export function lastReviewGitSectionsAtom(environmentId: EnvironmentId, cwd: string) {
-  return lastGitSectionsFamily(JSON.stringify([environmentId, cwd]));
+export function lastReviewGitSectionsAtom(environmentId: EnvironmentId, threadId: ThreadId) {
+  return lastGitSectionsFamily(JSON.stringify([environmentId, threadId]));
 }
 
 export const reviewEnvironment = createReviewEnvironmentAtoms(connectionAtomRuntime, {
   onDiffPreviewAnswer: (target, value, registry) =>
     Effect.sync(() => {
-      const atom = lastReviewGitSectionsAtom(target.environmentId, target.input.cwd);
+      const atom = lastReviewGitSectionsAtom(target.environmentId, target.input.threadId);
       const kind = target.input.sourceKind;
       registry.set(
         atom,

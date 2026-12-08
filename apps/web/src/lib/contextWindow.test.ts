@@ -65,10 +65,14 @@ describe("V2 context window presentation", () => {
         ?.autoCompactThreshold,
     ).toBe(900_000);
 
+    // Fork: without a post-compaction count (Codex), keep the old reading and mark it stale.
     const { afterTokenCount: _, ...withoutCount } = compactionEntry(null).item;
-    expect(
-      deriveLatestContextWindowSnapshot([{ item: withoutCount }], usageBeforeCompaction),
-    ).toBeNull();
+    const staleSnapshot = deriveLatestContextWindowSnapshot(
+      [{ item: withoutCount }],
+      usageBeforeCompaction,
+    );
+    expect(staleSnapshot?.usedTokens).toBe(985_000);
+    expect(staleSnapshot?.compactedSinceReport).toBe(true);
     // A metadata-only provider thread update reports no usage, so an older count stays hidden.
     const olderCompaction = {
       item: {
@@ -106,6 +110,48 @@ describe("live provider-turn usage (#8144)", () => {
     expect(formatContextWindowCompactionMessage(snapshot?.autoCompactThreshold)).toBe(
       "Compacts automatically at about 150,000 tokens.",
     );
+  });
+
+  const completedCompaction = (completedAt: string) => ({
+    item: {
+      id: "compaction-1" as never,
+      threadId: "thread-1" as never,
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "completed" as const,
+      title: null,
+      startedAt: null,
+      completedAt: DateTime.makeUnsafe(completedAt),
+      updatedAt: DateTime.makeUnsafe(completedAt),
+      type: "compaction" as const,
+      driver: null,
+    },
+  });
+  const lastRequestUsage = decodeTokenUsage({
+    usedTokens: 180_000,
+    maxTokens: 200_000,
+    updatedAt: "2026-08-27T00:00:00.000Z",
+  });
+
+  it("marks a report that predates the latest compaction as stale", () => {
+    const snapshot = deriveLatestContextWindowSnapshot(
+      [completedCompaction("2026-08-27T00:00:05.000Z")],
+      lastRequestUsage,
+    );
+    expect(snapshot).toMatchObject({ compactedSinceReport: true, usedPercentage: 90 });
+  });
+
+  it("clears the stale mark once a report follows the compaction", () => {
+    const snapshot = deriveLatestContextWindowSnapshot(
+      [completedCompaction("2026-08-26T23:59:55.000Z")],
+      lastRequestUsage,
+    );
+    expect(snapshot?.compactedSinceReport).toBe(false);
   });
 });
 

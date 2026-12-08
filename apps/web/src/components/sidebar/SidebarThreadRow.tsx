@@ -100,6 +100,8 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { useWorktreeColor } from "../../state/worktreeColors";
+import { worktreeFadeStyle } from "../WorktreeColorDot";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
@@ -838,6 +840,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variant,
     variantAction,
   } = props;
+  const worktreeColor = useWorktreeColor(thread.environmentId, thread.worktreePath);
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
@@ -1174,6 +1177,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
 
   const rowSurfaceClassName = cn(
+    worktreeColor !== null && "worktree-fade",
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
       !props.isActive &&
@@ -1183,7 +1187,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       : isSelected || props.sweepAction !== null
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
         : hasUnsentDraft
-          ? cn(draftSurfaceClassName, "text-sidebar-foreground")
+          ? // The amber draft fill would mix with the worktree wash; the pen still marks the draft.
+            worktreeColor === null
+            ? cn(draftSurfaceClassName, "text-sidebar-foreground")
+            : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover"
           : shouldRecede
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
@@ -1835,6 +1842,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               role="button"
               tabIndex={0}
               data-sidebar-row={threadKey}
+              style={worktreeFadeStyle(worktreeColor)}
               data-sidebar-parent={props.navigationParent}
               aria-label={accessibility.label}
               aria-current={accessibility.current}
@@ -2103,6 +2111,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             role="button"
             tabIndex={0}
             data-sidebar-row={threadKey}
+            style={worktreeFadeStyle(worktreeColor)}
             data-sidebar-parent={props.navigationParent}
             aria-label={accessibility.label}
             aria-current={accessibility.current}

@@ -15015,5 +15015,10 @@
   "58e50732a57c3e94": "Usuwane po wylogowaniu z T3 Connect lub zmianie konta.",
   "5a6ecd53c23f1ef1": [["address"], " · sparowano bezpośrednio"],
   "d26940b4c84bc412": "Nie udało się sparować bezpośrednio",
-  "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta."
+  "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
+  "9f5e0b2f6320d0e4": ["W kolejce (#", ["position"], ")"],
+  "a8edc9a3b31cf829": "Usunąć z kolejki?",
+  "c868b348e6b2f4b0": "Usuń z kolejki",
+  "7cd47d785929c136": "Zaktualizuj tego hosta, aby wyświetlać diffy obszaru roboczego na żywo.",
+  "fd0f01dc4bb5cde6": "Zaktualizuj tego hosta, aby używać umiejętności obszaru roboczego."
 }

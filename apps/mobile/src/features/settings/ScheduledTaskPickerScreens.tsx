@@ -77,6 +77,7 @@ export function ScheduledTaskModelPickerRouteScreen() {
     <ThreadSettingsPickerScreen
       environmentId={editor.environmentId}
       projectId={projectId}
+      threadId={null}
       cwd={null}
       providerGroups={providerGroups}
       selectedModel={selectedModel}

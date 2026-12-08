@@ -146,18 +146,20 @@ export function PullRequestMergeControls(props: {
               ? { label: gt`Resolve conflicts to merge`, icon: PullRequestGlyph.conflicting }
               : pr.autoMergeEnabled
                 ? {
-                    label: pr.autoMergeMethod
-                      ? gt`Auto-merge pending (${select(
-                          { kind: mergeMethodKind(pr.autoMergeMethod) },
-                          {
-                            squash: "squash",
-                            merge: "merge",
-                            rebase: "rebase",
-                            fastForward: "fast-forward",
-                            other: part`${{ method: pr.autoMergeMethod }}`,
-                          },
-                        )})`
-                      : gt`Auto-merge pending`,
+                    label: pr.mergeQueue
+                      ? gt`Queued (#${{ position: pr.mergeQueue.position }})`
+                      : pr.autoMergeMethod
+                        ? gt`Auto-merge pending (${select(
+                            { kind: mergeMethodKind(pr.autoMergeMethod) },
+                            {
+                              squash: "squash",
+                              merge: "merge",
+                              rebase: "rebase",
+                              fastForward: "fast-forward",
+                              other: part`${{ method: pr.autoMergeMethod }}`,
+                            },
+                          )})`
+                        : gt`Auto-merge pending`,
                     icon: "clock",
                   }
                 : checkingStack && !busy
@@ -278,7 +280,9 @@ export function PullRequestMergeControls(props: {
             )}?`
         : action === "enable-auto-merge"
           ? gt`Enable auto-merge?`
-          : gt`Disable auto-merge?`;
+          : pr.mergeQueue
+            ? gt`Remove from queue?`
+            : gt`Disable auto-merge?`;
     const message =
       action === "merge" && scope
         ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select(
@@ -383,7 +387,11 @@ export function PullRequestMergeControls(props: {
                   ? [
                       {
                         id: autoAction,
-                        title: pr.autoMergeEnabled ? gt`Disable auto-merge` : gt`Enable auto-merge`,
+                        title: pr.mergeQueue
+                          ? gt`Remove from queue`
+                          : pr.autoMergeEnabled
+                            ? gt`Disable auto-merge`
+                            : gt`Enable auto-merge`,
                         image: "clock",
                       },
                     ]

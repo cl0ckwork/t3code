@@ -36,6 +36,8 @@ type NullableContextWindowUsage = {
 };
 
 export type ContextWindowSnapshot = NullableContextWindowUsage & {
+  /** A compaction finished after this report, so `usedTokens` predates it. */
+  readonly compactedSinceReport: boolean;
   readonly remainingTokens: number | null;
   readonly usedPercentage: number | null;
   readonly remainingPercentage: number | null;
@@ -119,6 +121,7 @@ function compactionSnapshot(
     maxTokens !== null && maxTokens > 0 ? Math.min(100, (usedTokens / maxTokens) * 100) : null;
   return {
     usedTokens,
+    compactedSinceReport: false,
     totalProcessedTokens: asFiniteNumber(item.beforeTokenCount),
     maxTokens,
     remainingTokens: maxTokens !== null ? Math.max(0, Math.round(maxTokens - usedTokens)) : null,
@@ -155,22 +158,31 @@ export function deriveLatestContextWindowSnapshot(
       entry.item.status === "completed" &&
       !isRetiredProviderThreadItem(entry.item, providerThread),
   )?.item;
+  const compactedAt =
+    latestCompletedCompaction === undefined
+      ? null
+      : DateTime.toEpochMillis(
+          latestCompletedCompaction.completedAt ?? latestCompletedCompaction.updatedAt,
+        );
   const usageUpdatedAt =
     liveUsage?.updatedAt ??
     (providerThread?.contextUsage != null ? DateTime.formatIso(providerThread.updatedAt) : null);
-  if (latestCompletedCompaction !== undefined) {
-    const compactedAt = DateTime.formatIso(
-      latestCompletedCompaction.completedAt ?? latestCompletedCompaction.updatedAt,
+  // Usage reported before the compaction describes the context it just discarded; usage at
+  // the same instant is the provider's own post-compaction report.
+  if (
+    latestCompletedCompaction !== undefined &&
+    compactedAt !== null &&
+    (usageUpdatedAt === null || compactedAt > Date.parse(usageUpdatedAt))
+  ) {
+    const snapshot = compactionSnapshot(
+      latestCompletedCompaction,
+      liveUsage?.maxTokens ?? asFiniteNumber(providerThread?.contextUsage?.maxTokens),
+      DateTime.formatIso(
+        latestCompletedCompaction.completedAt ?? latestCompletedCompaction.updatedAt,
+      ),
     );
-    // Usage reported before the compaction describes the context it just discarded; usage at
-    // the same instant is the provider's own post-compaction report.
-    if (usageUpdatedAt === null || Date.parse(compactedAt) > Date.parse(usageUpdatedAt)) {
-      return compactionSnapshot(
-        latestCompletedCompaction,
-        liveUsage?.maxTokens ?? asFiniteNumber(providerThread?.contextUsage?.maxTokens),
-        compactedAt,
-      );
-    }
+    // Codex compactions carry no afterTokenCount; keep its last report, marked stale below.
+    if (snapshot !== null || usageUpdatedAt === null) return snapshot;
   }
 
   if (liveUsage != null) {
@@ -183,6 +195,7 @@ export function deriveLatestContextWindowSnapshot(
     const remainingPercentage = usedPercentage !== null ? Math.max(0, 100 - usedPercentage) : null;
     return {
       usedTokens,
+      compactedSinceReport: compactedAt !== null && compactedAt > Date.parse(liveUsage.updatedAt),
       totalProcessedTokens: null,
       maxTokens,
       remainingTokens,
@@ -218,6 +231,8 @@ export function deriveLatestContextWindowSnapshot(
       maxTokens !== null && maxTokens > 0 ? Math.min(100, (usedTokens / maxTokens) * 100) : null;
     return {
       usedTokens,
+      compactedSinceReport:
+        compactedAt !== null && compactedAt > DateTime.toEpochMillis(providerUsageUpdatedAt),
       totalProcessedTokens: asFiniteNumber(providerUsage.totalProcessedTokens),
       maxTokens,
       remainingTokens: maxTokens === null ? null : Math.max(0, Math.round(maxTokens - usedTokens)),
@@ -375,6 +390,7 @@ export function compactBeforeSendTokens(input: {
     providerThread,
   );
   return contextWindow !== null &&
+    !contextWindow.compactedSinceReport &&
     shouldOfferResumeCompaction({
       provider: provider.driver,
       usedTokens: contextWindow.usedTokens,

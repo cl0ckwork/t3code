@@ -1,8 +1,10 @@
 import {
   EnvironmentId,
+  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -122,6 +124,9 @@ describe("provider workspace snapshot refresh atom", () => {
 
   const cwd = "/workspace/project-a";
   const environmentId = EnvironmentId.make("env");
+  const projectId = ProjectId.make("project-a");
+  const threadId = ThreadId.make("thread-a");
+  const target = { environmentId, instanceId: provider.instanceId, cwd, projectId, threadId };
   const withSnapshot = (
     checkedAt: string,
     slashCommandsPending?: boolean,
@@ -168,7 +173,7 @@ describe("provider workspace snapshot refresh atom", () => {
       refreshProviders: { label: "refresh", run },
     });
     const registry = AtomRegistry.make();
-    const atom = family({ environmentId, instanceId: provider.instanceId, cwd });
+    const atom = family(target);
     const unmount = registry.mount(atom);
     return { registry, atom, family, providersAtom, responses, run, unmount };
   }
@@ -177,11 +182,12 @@ describe("provider workspace snapshot refresh atom", () => {
     vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });
     const { registry, atom, family, responses, run, unmount } = setup(noSnapshot);
     // A second composer on the same target shares the scan.
-    registry.mount(family({ environmentId, instanceId: provider.instanceId, cwd }))();
+    registry.mount(family({ ...target }))();
     expect(run).toHaveBeenCalledTimes(1);
+    // The server resolves the path from persisted state; the client never sends one.
     expect(run).toHaveBeenCalledWith(expect.anything(), {
       environmentId,
-      input: { instanceId: provider.instanceId, cwd },
+      input: { instanceId: provider.instanceId, projectId, threadId },
     });
     responses.push(() => withSnapshot("2026-01-01T00:00:00.000Z"));
     await vi.advanceTimersByTimeAsync(0);

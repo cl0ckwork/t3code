@@ -931,6 +931,7 @@ export function buildTiptapContent(
     blocks?: boolean;
     literalText?: boolean;
     literalLength?: number;
+    knownSlashSkillNames?: ReadonlySet<string>;
     isKnownModel?: IsKnownModel;
     underscoreEmphasis?: boolean;
   },
@@ -969,7 +970,7 @@ export function buildTiptapContent(
         atomSources.push(chunk.source);
         return sentinel;
       }
-      return splitPromptIntoComposerSegments(chunk.text)
+      return splitPromptIntoComposerSegments(chunk.text, options?.knownSlashSkillNames)
         .map((segment) => {
           if (segment.type === "text") return segment.text;
           const atom = atomJsonForSegment(segment, chips);
@@ -1193,7 +1194,12 @@ export function buildTiptapContent(
 export function buildDocJson(
   value: string,
   skillLabelFor: (name: string) => SkillMeta | null,
-  options?: { styling?: boolean; literalText?: boolean; isKnownModel?: IsKnownModel },
+  options?: {
+    styling?: boolean;
+    literalText?: boolean;
+    knownSlashSkillNames?: ReadonlySet<string>;
+    isKnownModel?: IsKnownModel;
+  },
 ) {
   // The composer writes emphasis with `*`, so an underscore in its draft was typed as text.
   const content = buildTiptapContent(value, skillLabelFor, {

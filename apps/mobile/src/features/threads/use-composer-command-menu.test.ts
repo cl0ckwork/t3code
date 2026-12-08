@@ -1,11 +1,24 @@
-import { describe, expect, it, vi } from "vite-plus/test";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 
+const workspaceRefresh = vi.hoisted(() => ({
+  run: vi.fn(),
+  supportsWorkspaceProviderSkills: true,
+}));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 
 vi.mock("../../state/queries", () => ({
   useComposerPathSearch: () => ({ entries: [], isPending: false }),
   useComposerPullRequestSearch: () => ({ entries: [], isPending: false, error: null }),
+  useThreadSearch: () => undefined,
 }));
 vi.mock("../../state/use-composer-drafts", () => ({
   getComposerDraftSnapshot: vi.fn(),
@@ -13,12 +26,22 @@ vi.mock("../../state/use-composer-drafts", () => ({
   useComposerDraftSelection: vi.fn(),
 }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "context-id" }));
-vi.mock("../../state/server", () => ({
-  serverEnvironment: {
-    providersValueAtom: vi.fn(),
-    refreshProviders: Symbol("refreshProviders"),
-  },
-}));
+vi.mock("../../state/server", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const providers = Atom.make(null);
+  const config = (workspaceProviderSkills: boolean) =>
+    Atom.make({ environment: { capabilities: { workspaceProviderSkills } } });
+  const supported = config(true);
+  const unsupported = config(false);
+  return {
+    serverEnvironment: {
+      providersValueAtom: () => providers,
+      configValueAtom: () =>
+        workspaceRefresh.supportsWorkspaceProviderSkills ? supported : unsupported,
+      refreshProviders: { label: "refresh", run: workspaceRefresh.run },
+    },
+  };
+});
 
 import type { ModelOption } from "../../lib/modelOptions";
 import {
@@ -26,6 +49,7 @@ import {
   buildComposerSlashCommandItems,
   detectComposerMenuTrigger,
   resolveComposerCommandSelection,
+  useComposerCommandMenu,
 } from "./use-composer-command-menu";
 
 describe("detectComposerMenuTrigger", () => {
@@ -147,5 +171,88 @@ describe("mobile model mentions", () => {
     ["signed out", [provider("traex", { auth: { status: "unauthenticated" } })]],
   ] as const)("does not suggest a preserved selection whose provider is %s", (_, providers) => {
     expect(buildComposerModelItems([option("traex:gpt-6.1")], "gpt", providers)).toEqual([]);
+  });
+});
+
+describe("workspace skill discovery", () => {
+  let root: Root;
+  const environmentId = EnvironmentId.make("test-environment");
+  const instanceId = ProviderInstanceId.make("claude");
+  const projectId = ProjectId.make("project-1");
+  const provider = {
+    instanceId,
+    driver: ProviderDriverKind.make("claude"),
+    enabled: true,
+    installed: true,
+    version: "1.0.0",
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    models: [],
+    slashCommands: [],
+    skills: [],
+  } satisfies ServerProvider;
+
+  function Probe() {
+    useComposerCommandMenu({
+      draftMessage: "/project",
+      ownerKey: null,
+      environmentId,
+      projectCwd: "/project-a",
+      workspaceProjectId: projectId,
+      selectedProviderStatus: provider,
+      hasThread: false,
+      hasCompactableConversation: false,
+      onChangeDraftMessage: () => {},
+      onOpenModelPicker: () => {},
+    });
+    return null;
+  }
+
+  function setup(supportsWorkspaceProviderSkills: boolean) {
+    workspaceRefresh.supportsWorkspaceProviderSkills = supportsWorkspaceProviderSkills;
+    workspaceRefresh.run.mockReset();
+    workspaceRefresh.run.mockReturnValue(new Promise(() => {}));
+    const document = { nodeType: 9, addEventListener() {}, removeEventListener() {} };
+    const container = {
+      nodeType: 1,
+      tagName: "DIV",
+      namespaceURI: "http://www.w3.org/1999/xhtml",
+      ownerDocument: document,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("window", { document, HTMLIFrameElement: EventTarget });
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    root = createRoot(container as unknown as HTMLElement);
+  }
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount();
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("asks the host to resolve the project workspace instead of sending a path", async () => {
+    setup(true);
+    await act(async () => {
+      root.render(createElement(Probe));
+    });
+    expect(workspaceRefresh.run).toHaveBeenCalledTimes(1);
+    // A draft's id is not a persisted thread, so no threadId is sent.
+    expect(workspaceRefresh.run).toHaveBeenCalledWith(expect.anything(), {
+      environmentId,
+      input: { instanceId, projectId },
+    });
+  });
+
+  it("does not send a workspace refresh to a host without the capability", async () => {
+    setup(false);
+    await act(async () => {
+      root.render(createElement(Probe));
+    });
+    expect(workspaceRefresh.run).not.toHaveBeenCalled();
   });
 });

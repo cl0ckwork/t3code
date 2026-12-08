@@ -1,3 +1,4 @@
+import { isComposerMarkdownCodePosition } from "./composerInlineTokens.ts";
 import { parseMarkdownFileLink } from "./markdownLinks.ts";
 import { trimMessageText } from "./model.ts";
 
@@ -113,6 +114,9 @@ export function detectComposerTrigger(
   isWhitespaceChar?: (char: string) => boolean,
 ): ComposerTrigger | null {
   const cursor = clampCursor(text, cursorInput);
+  if (isComposerMarkdownCodePosition(text, cursor)) {
+    return null;
+  }
   const wsCheck = isWhitespaceChar ?? isWhitespace;
   let tokenIdx = cursor - 1;
   while (tokenIdx >= 0 && !wsCheck(text[tokenIdx] ?? "")) {

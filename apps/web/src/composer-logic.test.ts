@@ -249,6 +249,14 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger(text, text.length)).toBeNull(),
   );
 
+  it("does not open composer menus inside Markdown code", () => {
+    const inlineCode = "Check `$eq";
+    expect(detectComposerTrigger(inlineCode, inlineCode.length)).toBeNull();
+
+    const fencedCode = "```json\n$eq";
+    expect(detectComposerTrigger(fencedCode, fencedCode.length)).toBeNull();
+  });
+
   it.each(["It costs $5", "raise $10k"])(
     "does not detect a skill trigger for the amount in %j",
     (text) => {
@@ -263,6 +271,18 @@ describe("detectComposerTrigger", () => {
       kind: "pull-request",
       query: "8737",
       rangeStart: "Compare this with ".length,
+      rangeEnd: text.length,
+    });
+  });
+
+  it("detects a slash skill trigger after an existing inline token", () => {
+    const text = "Use $review-follow-up /sprint";
+    const trigger = detectComposerTrigger(text, text.length);
+
+    expect(trigger).toEqual({
+      kind: "slash-command",
+      query: "sprint",
+      rangeStart: "Use $review-follow-up ".length,
       rangeEnd: text.length,
     });
   });

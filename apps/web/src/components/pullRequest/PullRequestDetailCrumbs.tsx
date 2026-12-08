@@ -21,12 +21,17 @@ interface CrumbsPullRequest {
   readonly title: string;
 }
 
-const openNumberContextMenu = (event: ReactMouseEvent, detail: CrumbsPullRequest): void => {
+const openNumberContextMenu = (
+  event: ReactMouseEvent,
+  detail: CrumbsPullRequest,
+  linearUrl: string | null,
+): void => {
   event.preventDefault();
   event.stopPropagation();
   void showPullRequestLinkContextMenu({
     url: detail.url,
     openLabel: openOnHostLabel(sourceControlClients.get(detail.provider)),
+    linearUrl,
     position: { x: event.clientX, y: event.clientY },
     source: contextMenuSourceOf(event),
   });
@@ -62,12 +67,14 @@ function BackButton({ onBack, focusable }: { onBack: () => void; focusable: bool
 
 function NumberLink({
   detail,
+  linearUrl,
   threadRef,
   toneClassName,
   openOnHostText,
   focusable,
 }: {
   detail: CrumbsPullRequest;
+  linearUrl: string | null;
   threadRef: ScopedThreadRef | null;
   toneClassName: string;
   openOnHostText: string;
@@ -85,7 +92,7 @@ function NumberLink({
           onAuxClick={(event) => {
             if (event.button === 1) void openLink(detail.url, { event }).catch(console.error);
           }}
-          onContextMenu={(event) => openNumberContextMenu(event, detail)}
+          onContextMenu={(event) => openNumberContextMenu(event, detail, linearUrl)}
           className={cn(
             "inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium underline-offset-2 hover:underline",
             toneClassName,
@@ -116,6 +123,7 @@ function NumberLink({
  */
 export function PullRequestDetailCrumbs({
   detail,
+  linearUrl,
   threadRef,
   toneClassName,
   condensed,
@@ -124,6 +132,7 @@ export function PullRequestDetailCrumbs({
   onBack,
 }: {
   detail: CrumbsPullRequest | null;
+  linearUrl: string | null;
   threadRef: ScopedThreadRef | null;
   toneClassName: string | null;
   condensed: boolean;
@@ -180,6 +189,7 @@ export function PullRequestDetailCrumbs({
             />
             <NumberLink
               detail={detail}
+              linearUrl={linearUrl}
               threadRef={threadRef}
               toneClassName={toneClassName}
               openOnHostText={openOnHostText}
@@ -204,6 +214,7 @@ export function PullRequestDetailCrumbs({
             {onBack ? <BackButton onBack={onBack} focusable={condensed} /> : null}
             <NumberLink
               detail={detail}
+              linearUrl={linearUrl}
               threadRef={threadRef}
               toneClassName={toneClassName}
               openOnHostText={openOnHostText}

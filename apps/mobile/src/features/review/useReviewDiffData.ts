@@ -17,6 +17,7 @@ import {
 import type {
   EnvironmentId,
   OrchestrationMessageContext,
+  ThreadId,
   ReviewDiffFileStat,
   ReviewDiffPreviewSource,
 } from "@t3tools/contracts";
@@ -146,15 +147,15 @@ const EMPTY_REVIEW_FILES: ReadonlyArray<ReviewRenderableFile> = [];
 
 export function useReviewDiffData(input: {
   readonly threadKey: string | null;
+  readonly threadId: ThreadId;
   readonly environmentId: EnvironmentId | undefined;
-  readonly cwd: string | null;
   readonly selectedSection: ReviewSectionItem | null;
   readonly draftMessage: string;
   readonly draftContext: OrchestrationMessageContext | undefined;
   /** Shows one folder of a turn's patch; `folders` lists every folder, NUL-separated. */
   readonly repositoryFilter: { readonly folder: string; readonly folders: string } | null;
 }) {
-  const { draftMessage, draftContext, selectedSection, threadKey } = input;
+  const { draftMessage, draftContext, selectedSection, threadKey, threadId } = input;
   const messages = useMessages();
   const locale = useLocale();
   const selectedSectionId = selectedSection?.id ?? null;
@@ -183,8 +184,8 @@ export function useReviewDiffData(input: {
     [sectionDiff, repositoryFolder, repositoryFolders],
   );
   const registry = useContext(RegistryContext);
-  const { environmentId, cwd } = input;
-  const scope = JSON.stringify([environmentId, cwd, lazySource?.kind, source?.baseRef]);
+  const { environmentId } = input;
+  const scope = JSON.stringify([environmentId, threadId, lazySource?.kind, source?.baseRef]);
   const hideTestFilesPreference = useHideTestFilesPreference();
   const { hideTestFiles } = hideTestFilesPreference;
   const lazyFiles = lazySource?.files;
@@ -202,7 +203,7 @@ export function useReviewDiffData(input: {
   );
   const queries = useMemo(
     () =>
-      !environmentId || !cwd || !lazySource
+      !environmentId || !lazySource
         ? []
         : (lazySource.files ?? []).map((file, index) =>
             indices.has(index)
@@ -211,9 +212,9 @@ export function useReviewDiffData(input: {
                   input: {
                     cacheKey: scope,
                     // Newer preview revisions refresh patches read under an older one.
-                    preview: { cwd, sourceKind: lazySource.kind },
+                    preview: { threadId, sourceKind: lazySource.kind },
                     request: {
-                      cwd,
+                      threadId,
                       ...(lazySource.baseRef ? { baseRef: lazySource.baseRef } : {}),
                       ...(lazySource.mergeBase ? { mergeBase: lazySource.mergeBase } : {}),
                       file: {
@@ -227,7 +228,7 @@ export function useReviewDiffData(input: {
                 })
               : null,
           ),
-    [environmentId, cwd, lazySource, indices, scope],
+    [environmentId, lazySource, indices, scope, threadId],
   );
   const parsedQuery = useMemo(
     () =>

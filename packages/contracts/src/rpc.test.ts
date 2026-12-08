@@ -6,7 +6,26 @@ import { AssetCreateUrlResult, AttachmentCreateUploadUrlResult } from "./assets.
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS, WsRpcGroup } from "./rpc.ts";
 
+const refreshProvidersRpc = WsRpcGroup.requests.get(WS_METHODS.serverRefreshProviders);
+if (refreshProvidersRpc === undefined) throw new Error("server.refreshProviders is not registered");
+const decodeRefreshProvidersPayload = Schema.decodeSync(refreshProvidersRpc.payloadSchema);
+
 describe("WebSocket RPC contracts", () => {
+  it("does not carry a client filesystem path into provider workspace refreshes", () => {
+    const decoded = decodeRefreshProvidersPayload({
+      instanceId: "codex",
+      projectId: "project-1",
+      threadId: "thread-1",
+      cwd: "/forged/path",
+    });
+
+    expect(decoded).toEqual({
+      instanceId: "codex",
+      projectId: "project-1",
+      threadId: "thread-1",
+    });
+  });
+
   it("only accepts asset and upload URLs on their own server routes", () => {
     const decodeAsset = Schema.decodeUnknownExit(AssetCreateUrlResult);
     const decodeUpload = Schema.decodeUnknownExit(AttachmentCreateUploadUrlResult);

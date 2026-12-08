@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { ReviewDiffPreviewSource } from "@t3tools/contracts";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
@@ -47,12 +47,12 @@ function source(paths: string[], hash: string): ReviewDiffPreviewSource {
 function Probe({ source }: { source: ReviewDiffPreviewSource }) {
   const files = useReviewFilePatches({
     environmentId: EnvironmentId.make("environment"),
-    cwd: "/project",
+    threadId: ThreadId.make("thread"),
     source,
     baseRef: "HEAD",
     ignoreWhitespace: false,
     theme: "dark",
-    previewInput: { cwd: "/project", metadataOnly: true },
+    previewInput: { threadId: ThreadId.make("thread"), metadataOnly: true },
     preview: null,
   });
   return (

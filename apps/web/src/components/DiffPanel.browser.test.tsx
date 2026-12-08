@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   CheckpointRef,
   DEFAULT_CLIENT_SETTINGS,
@@ -41,7 +41,7 @@ const state = vi.hoisted(() => ({
     trackedFolders?: ReadonlyArray<unknown>;
   },
   toolCallItem: null as unknown,
-  config: null as unknown as Atom.Atom<null>,
+  config: null as unknown as Atom.Atom<unknown>,
   status: null as unknown as ResultAtom<VcsStatusResult>,
   statusByCwd: new Map<string, ResultAtom<VcsStatusResult>>(),
   taskFolder: null as ResultAtom<unknown> | null,
@@ -169,7 +169,7 @@ vi.mock("./diffs/DiffFileTree", () => ({ DiffFileTree: () => null }));
 vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null }));
 
 import DiffPanel from "./DiffPanel";
-import { useComposerDraftStore } from "~/composerDraftStore";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useDiffPanelSessionStore, useDiffPanelStore } from "~/diffPanelStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 
@@ -245,7 +245,11 @@ function setup(failedBaseRef: string | null) {
   state.previews.set(null, Atom.make(AsyncResult.success(preview())));
   state.previews.set("main", Atom.make(AsyncResult.success(preview())));
   state.previews.set(failedBaseRef, Atom.make(AsyncResult.fail(new Error(errorMessage))));
-  state.config = Atom.make(null);
+  // The fork's live diffs need a host that advertises thread-scoped review requests.
+  state.config = Atom.make({
+    environment: { capabilities: { threadScopedReviewDiffs: true } },
+    availableEditors: [],
+  });
   state.status = Atom.make(
     AsyncResult.success({
       isRepo: true,
@@ -444,6 +448,69 @@ it.each([false])(
   },
 );
 
+// Fork: a draft has no server thread to scope a review to, so it shows no live diff
+// (docs/internals/fork-customizations.md, Thread-scoped live diffs).
+it.each([{ label: "an existing thread", draft: false, path: "changed.png" }])(
+  "previews a changed image on $label when its file row is expanded",
+  async ({ draft, path }) => {
+    using context = setup("origin/orphan");
+    let composerDraftTarget: ScopedThreadRef | DraftId = context.threadRef;
+    if (draft) {
+      state.threadRef = null;
+      state.thread = null;
+      const draftId = DraftId.make("draft-image-preview");
+      useComposerDraftStore
+        .getState()
+        .setProjectDraftThreadId(
+          scopeProjectRef(context.threadRef.environmentId, ProjectId.make("project")),
+          draftId,
+          { threadId: context.threadRef.threadId, worktreePath: cwd },
+        );
+      composerDraftTarget = draftId;
+    }
+    const metadata = preview();
+    const source = {
+      ...metadata.sources[0]!,
+      files: [{ path, previousPath: null, additions: 0, deletions: 0 }],
+    };
+    const previewAtom = Atom.make(
+      AsyncResult.success({ ...metadata, sources: [source] }, { timestamp: 1 }),
+    );
+    state.previews.set("main", previewAtom);
+    useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel composerDraftTarget={composerDraftTarget} workspaceMutationId={null} visible />
+        </div>
+      </RegistryContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: `Expand ${path}`, exact: true }));
+    await act(() =>
+      context.registry.set(
+        context.patch,
+        AsyncResult.success({
+          ...source,
+          diff: `diff --git a/${path} b/${path}\nindex 19fc4a5..fd0af9e 100644\nBinary files a/${path} and b/${path} differ\n`,
+        }),
+      ),
+    );
+    await expect
+      .element(screen.getByRole("button", { name: `Collapse ${path}`, exact: true }))
+      .toHaveAttribute("aria-expanded", "true");
+    const image = screen.getByRole("img", { name: path });
+    await expect.element(image).toBeVisible();
+    const firstSrc = image.element().getAttribute("src") ?? "";
+    // Replacing a binary file keeps the diff metadata identical; a refetch must still re-read it.
+    await act(() =>
+      context.registry.set(
+        previewAtom,
+        AsyncResult.success({ ...metadata, sources: [source] }, { timestamp: 2 }),
+      ),
+    );
+    await expect.element(image).not.toHaveAttribute("src", firstSrc);
+  },
+);
 it("says a turn diff cut off at the server's size limit is incomplete", async () => {
   using context = setup("origin/orphan");
   state.checkpoints = [

@@ -974,9 +974,18 @@ export const ComposerCommandMenu = memo(
     const providers = picks.config?.providers ?? [];
     const provider =
       providers.find((candidate) => candidate.instanceId === picks.selection?.instanceId) ?? null;
+    // Fork: the server resolves the scanned workspace from the project and thread, and an older
+    // host without the capability gets no workspace scan rather than a client-chosen path.
+    const workspaceSkills = picks.config?.environment.capabilities.workspaceProviderSkills === true;
     useAtomValue(
-      cwd && provider
-        ? providerWorkspaceSnapshotRefresh({ environmentId, instanceId: provider.instanceId, cwd })
+      cwd && provider && picks.projectId && workspaceSkills
+        ? providerWorkspaceSnapshotRefresh({
+            environmentId,
+            instanceId: provider.instanceId,
+            cwd,
+            projectId: picks.projectId,
+            threadId: props.hasThread ? props.threadRef.threadId : null,
+          })
         : IDLE_REFRESH,
     );
     if (props.trigger === null) return null;

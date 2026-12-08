@@ -1,5 +1,5 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import { collectComposerInlineTokens } from "@t3tools/shared/composerInlineTokens";
 
 /**
  * Claude expands one skill per message only when `/name` starts the text block.
@@ -7,8 +7,9 @@ import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
  * https://github.com/anthropics/claude-code/issues/87113
  */
 
+/** Markdown code stays literal here too, matching `planClaudeSkillDispatch`. */
 export function hasClaudeSkillMention(text: string): boolean {
-  return !text.matchAll(SKILL_MENTION_PATTERN).next().done;
+  return collectComposerInlineTokens(`${text} `).some((token) => token.type === "skill");
 }
 
 export type ClaudeSkillTarget = Pick<ServerProviderSkill, "path" | "userInvocationOnly">;
@@ -26,12 +27,13 @@ export function planClaudeSkillDispatch(
   /** Mentions before this offset, such as inline handoff history, stay plain text. */
   mentionsFrom = 0,
 ): ClaudeSkillDispatch | undefined {
-  const mentions = [...prompt.matchAll(SKILL_MENTION_PATTERN)].flatMap((match) => {
-    const name = match[2] ?? "";
-    const skill = skills.get(name);
-    const start = (match.index ?? 0) + (match[1]?.length ?? 0);
-    if (!skill || start < mentionsFrom) return [];
-    return [{ name, skill, start, end: (match.index ?? 0) + match[0].length }];
+  // The composer treats Markdown code as literal. Appending a delimiter makes
+  // a final `$skill` visible to that same parser without changing its range in
+  // the source prompt.
+  const mentions = collectComposerInlineTokens(`${prompt} `).flatMap((token) => {
+    if (token.type !== "skill" || token.start < mentionsFrom) return [];
+    const skill = skills.get(token.value);
+    return skill ? [{ name: token.value, skill, start: token.start, end: token.end }] : [];
   });
   const last = mentions.at(-1);
   if (!last) {

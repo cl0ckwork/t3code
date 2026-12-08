@@ -223,6 +223,7 @@ import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
+import { resolveProviderWorkspace } from "./provider/ProviderWorkspaceResolver.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
@@ -3351,10 +3352,18 @@ export const layerWsRpc = (
               );
               return { providers: [] };
             }
+            const workspaceCwd =
+              input.projectId !== undefined && input.instanceId !== undefined
+                ? yield* resolveProviderWorkspace({
+                    instanceId: input.instanceId,
+                    projectId: input.projectId,
+                    ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
+                  })
+                : undefined;
             if (input.refreshModels) {
               yield* providerRegistry.invalidateModelCaches({
                 instanceId: input.instanceId,
-                cwd: input.cwd,
+                cwd: workspaceCwd,
                 fresh: input.fresh,
               });
             }
@@ -3365,11 +3374,11 @@ export const layerWsRpc = (
             if (input.instanceId === undefined) {
               yield* usageLimitSources.refresh;
             }
-            let providers = yield* input.cwd !== undefined && input.instanceId !== undefined
+            let providers = yield* workspaceCwd !== undefined && input.instanceId !== undefined
               ? providerRegistry.refreshWorkspaceSnapshot({
                   instanceId: input.instanceId,
-                  cwd: input.cwd,
-                  scanCwd: yield* projectService.workspaceScanDirectory(input.cwd),
+                  cwd: workspaceCwd,
+                  scanCwd: yield* projectService.workspaceScanDirectory(workspaceCwd),
                   fresh: input.fresh === true,
                 })
               : input.reloadSecrets === true
@@ -3404,8 +3413,11 @@ export const layerWsRpc = (
                 providers = yield* providerRegistry.refreshInstance(instance.instanceId);
               }
             }
-            const { instanceId, cwd } = input;
-            if (input.omitProviders === true && (instanceId === undefined || cwd === undefined)) {
+            const { instanceId } = input;
+            if (
+              input.omitProviders === true &&
+              (instanceId === undefined || workspaceCwd === undefined)
+            ) {
               return { providers: [] };
             }
             if (input.workspaceSnapshotsOnDemand !== true) return { providers };
@@ -3413,7 +3425,7 @@ export const layerWsRpc = (
               input.usageLimitsCommand === true
                 ? withUsageLimitsCommands(providers, yield* usageLimitSources.current)
                 : providers;
-            if (instanceId === undefined || cwd === undefined) {
+            if (instanceId === undefined || workspaceCwd === undefined) {
               return { providers: withoutWorkspaceSnapshots(commandProviders) };
             }
             const catalogOnDemand =
@@ -3436,7 +3448,11 @@ export const layerWsRpc = (
                     ...(catalog === undefined
                       ? {}
                       : { catalogDigest: machineCatalogDigest(provider) }),
-                    workspaceSnapshots: workspaceSnapshotOrCatalog(provider, cwd, catalogOnDemand),
+                    workspaceSnapshots: workspaceSnapshotOrCatalog(
+                      provider,
+                      workspaceCwd,
+                      catalogOnDemand,
+                    ),
                   };
                 }),
             };

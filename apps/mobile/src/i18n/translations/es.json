@@ -13928,5 +13928,10 @@
   "58e50732a57c3e94": "Se elimina cuando cierras sesión en T3 Connect o cambias de cuenta.",
   "5a6ecd53c23f1ef1": [["address"], " · emparejado directamente"],
   "d26940b4c84bc412": "No se pudo emparejar directamente",
-  "cf60d69dc03bf548": "Esta ruta se modificó o se eliminó durante el emparejamiento."
+  "cf60d69dc03bf548": "Esta ruta se modificó o se eliminó durante el emparejamiento.",
+  "9f5e0b2f6320d0e4": ["En cola (#", ["position"], ")"],
+  "a8edc9a3b31cf829": "¿Quitar de la cola?",
+  "c868b348e6b2f4b0": "Quitar de la cola",
+  "7cd47d785929c136": "Actualiza este host para ver los diffs del espacio de trabajo en vivo.",
+  "fd0f01dc4bb5cde6": "Actualiza este host para usar las skills del espacio de trabajo."
 }

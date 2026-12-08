@@ -95,6 +95,33 @@ describe("splitPromptIntoComposerSegments", () => {
       { type: "text", text: " please" },
     ]);
   });
+
+  it("keeps skill-looking Markdown code literal", () => {
+    expect(splitPromptIntoComposerSegments("Use ` $eq ` then $review ")).toEqual([
+      { type: "text", text: "Use ` $eq ` then " },
+      { type: "skill", name: "review", source: "$review" },
+      { type: "text", text: " " },
+    ]);
+  });
+
+  it("renders a known slash skill as a chip while preserving its Claude source", () => {
+    expect(
+      splitPromptIntoComposerSegments(
+        "Use /review-follow-up please",
+        new Set(["review-follow-up"]),
+      ),
+    ).toEqual([
+      { type: "text", text: "Use " },
+      { type: "skill", name: "review-follow-up", source: "/review-follow-up" },
+      { type: "text", text: " please" },
+    ]);
+  });
+
+  it("keeps slash commands as text unless the caller opts into slash skills", () => {
+    expect(splitPromptIntoComposerSegments("Run /simplify now")).toEqual([
+      { type: "text", text: "Run /simplify now" },
+    ]);
+  });
 });
 
 describe("selectionTouchesMentionBoundary", () => {

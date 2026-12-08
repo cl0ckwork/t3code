@@ -41,6 +41,7 @@ function sendInput(
     readonly pendingRequest?: boolean;
     readonly onlyCompactMessages?: boolean;
     readonly promptOutsideWindow?: boolean;
+    readonly compactedAfterReport?: boolean;
     readonly text?: string;
     readonly threadIdle?: boolean;
     readonly rewound?: boolean;
@@ -69,7 +70,15 @@ function sendInput(
     contextUsage: null,
     updatedAt: DateTime.makeUnsafe(lastTurnAt),
   });
-  const visibleTurnItems =
+  const compaction = {
+    item: {
+      type: "compaction",
+      status: "completed",
+      completedAt: DateTime.makeUnsafe("2026-10-30T14:30:00.000Z"),
+      updatedAt: DateTime.makeUnsafe("2026-10-30T14:30:00.000Z"),
+    },
+  };
+  const conversationItems =
     overrides.promptOutsideWindow === true
       ? [{ item: { type: "assistant_message", text: "Build fixed" } }]
       : [
@@ -82,6 +91,10 @@ function sendInput(
             },
           },
         ];
+  const visibleTurnItems =
+    overrides.compactedAfterReport === true
+      ? [...conversationItems, compaction]
+      : conversationItems;
   const projection = {
     ...v2Projection,
     thread: {
@@ -198,6 +211,11 @@ describe("compactBeforeSendTokens", () => {
     },
     { name: "while the thread is working", threadIdle: false, expected: false },
     { name: "after the turn that filled it was rewound", rewound: true, expected: false },
+    {
+      name: "when a compaction finished after the usage report",
+      compactedAfterReport: true,
+      expected: false,
+    },
   ] as const)("$name", ({ name: _name, expected, ...overrides }) => {
     expect(compactBeforeSendTokens(sendInput(overrides as Parameters<typeof sendInput>[0]))).toBe(
       expected ? 293_611 : null,

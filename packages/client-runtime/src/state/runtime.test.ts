@@ -10,6 +10,7 @@ import {
   type TerminalAttachStreamEvent,
   type TerminalMetadataStreamEvent,
   type TerminalSummary,
+  ThreadId,
   WS_METHODS,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -226,7 +227,11 @@ it.effect("keeps complete review metadata visible while a refresh is held", () =
     const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
     const atom = createReviewEnvironmentAtoms(harness.runtime).diffPreview({
       environmentId: QUERY_ENVIRONMENT.environmentId,
-      input: { cwd: "/project", sourceKind: "working-tree", metadataOnly: true },
+      input: {
+        threadId: ThreadId.make("thread"),
+        sourceKind: "working-tree",
+        metadataOnly: true,
+      },
     });
     const registry = yield* mountEnvironmentQuery(atom);
     expect((yield* readEnvironmentQuery(registry, atom)).sources[0]!.files).toHaveLength(2);
@@ -291,7 +296,7 @@ it.effect("re-reads a file patch read while its preview revalidated to a new fin
     const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
     const review = createReviewEnvironmentAtoms(harness.runtime);
     const previewInput = {
-      cwd: "/project",
+      threadId: ThreadId.make("thread-review"),
       sourceKind: "working-tree",
       metadataOnly: true,
     } as const;
@@ -309,7 +314,7 @@ it.effect("re-reads a file patch read while its preview revalidated to a new fin
       environmentId: QUERY_ENVIRONMENT.environmentId,
       input: {
         request: {
-          cwd: "/project",
+          threadId: ThreadId.make("thread-review"),
           sourceKind: "working-tree",
           file: { sourceKind: "working-tree", path: "a.ts", previousPath: null },
         },
@@ -426,7 +431,7 @@ it.effect(
       const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
       const review = createReviewEnvironmentAtoms(harness.runtime);
       const previewInput = {
-        cwd: "/project",
+        threadId: ThreadId.make("thread-review"),
         sourceKind: "working-tree",
         metadataOnly: true,
       } as const;
@@ -442,7 +447,7 @@ it.effect(
         environmentId: QUERY_ENVIRONMENT.environmentId,
         input: {
           request: {
-            cwd: "/project",
+            threadId: ThreadId.make("thread-review"),
             sourceKind: "working-tree",
             file: { sourceKind: "working-tree", path: "a.ts", previousPath: null },
           },
@@ -561,7 +566,7 @@ it.effect(
       const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
       const review = createReviewEnvironmentAtoms(harness.runtime);
       const previewInput = {
-        cwd: "/project",
+        threadId: ThreadId.make("thread-review"),
         sourceKind: "working-tree",
         metadataOnly: true,
       } as const;
@@ -578,7 +583,7 @@ it.effect(
         environmentId: QUERY_ENVIRONMENT.environmentId,
         input: {
           request: {
-            cwd: "/project",
+            threadId: ThreadId.make("thread-review"),
             sourceKind: "working-tree",
             file: { sourceKind: "working-tree", path: "a.ts", previousPath: null },
           },
@@ -713,7 +718,7 @@ it.effect(
       const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
       const review = createReviewEnvironmentAtoms(harness.runtime);
       const previewInput = {
-        cwd: "/project",
+        threadId: ThreadId.make("thread-review"),
         sourceKind: "working-tree",
         metadataOnly: true,
       } as const;
@@ -726,7 +731,7 @@ it.effect(
           environmentId: QUERY_ENVIRONMENT.environmentId,
           input: {
             request: {
-              cwd: "/project",
+              threadId: ThreadId.make("thread-review"),
               sourceKind: "working-tree",
               file: { sourceKind: "working-tree", path, previousPath: null },
             },
@@ -866,7 +871,7 @@ it.effect(
       const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
       const review = createReviewEnvironmentAtoms(harness.runtime);
       const previewInput = {
-        cwd: "/project",
+        threadId: ThreadId.make("thread-review"),
         sourceKind: "working-tree",
         metadataOnly: true,
       } as const;
@@ -879,7 +884,7 @@ it.effect(
           environmentId: QUERY_ENVIRONMENT.environmentId,
           input: {
             request: {
-              cwd: "/project",
+              threadId: ThreadId.make("thread-review"),
               sourceKind: "working-tree",
               file: { sourceKind: "working-tree", path, previousPath: null },
             },
@@ -1069,7 +1074,7 @@ it.effect(
       const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
       const review = createReviewEnvironmentAtoms(harness.runtime);
       const previewInput = {
-        cwd: "/project",
+        threadId: ThreadId.make("thread-review"),
         sourceKind: "working-tree",
         metadataOnly: true,
       } as const;
@@ -1082,7 +1087,7 @@ it.effect(
           environmentId: QUERY_ENVIRONMENT.environmentId,
           input: {
             request: {
-              cwd: "/project",
+              threadId: ThreadId.make("thread-review"),
               sourceKind: "working-tree",
               file: { sourceKind: "working-tree", path, previousPath: null },
             },
@@ -1195,7 +1200,7 @@ it.effect("refreshes only files whose fingerprint changed across diff preview re
     const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
     const review = createReviewEnvironmentAtoms(harness.runtime);
     const previewInput = {
-      cwd: "/project",
+      threadId: ThreadId.make("thread-review"),
       sourceKind: "working-tree",
       metadataOnly: true,
     } as const;
@@ -1208,7 +1213,7 @@ it.effect("refreshes only files whose fingerprint changed across diff preview re
         environmentId: QUERY_ENVIRONMENT.environmentId,
         input: {
           request: {
-            cwd: "/project",
+            threadId: ThreadId.make("thread-review"),
             sourceKind: "working-tree",
             file: { sourceKind: "working-tree", path, previousPath: null },
           },
@@ -1313,14 +1318,18 @@ it.effect("re-reads a patch read at B once its preview returns to A, and on Refr
     const review = createReviewEnvironmentAtoms(harness.runtime);
     const previewTarget = {
       environmentId: QUERY_ENVIRONMENT.environmentId,
-      input: { cwd: "/project", sourceKind: "working-tree", metadataOnly: true },
+      input: {
+        threadId: ThreadId.make("thread-review"),
+        sourceKind: "working-tree",
+        metadataOnly: true,
+      },
     } as const;
     const preview = review.diffPreview(previewTarget);
     const patch = review.diffFilePatch({
       environmentId: QUERY_ENVIRONMENT.environmentId,
       input: {
         request: {
-          cwd: "/project",
+          threadId: ThreadId.make("thread-review"),
           sourceKind: "working-tree",
           file: { sourceKind: "working-tree", path: "a.ts", previousPath: null },
         },
@@ -1422,14 +1431,18 @@ it.effect("re-reads a patch read during a pending preview once the user Refreshe
     const review = createReviewEnvironmentAtoms(harness.runtime);
     const previewTarget = {
       environmentId: QUERY_ENVIRONMENT.environmentId,
-      input: { cwd: "/project", sourceKind: "working-tree", metadataOnly: true },
+      input: {
+        threadId: ThreadId.make("thread-review"),
+        sourceKind: "working-tree",
+        metadataOnly: true,
+      },
     } as const;
     const preview = review.diffPreview(previewTarget);
     const patch = review.diffFilePatch({
       environmentId: QUERY_ENVIRONMENT.environmentId,
       input: {
         request: {
-          cwd: "/project",
+          threadId: ThreadId.make("thread-review"),
           sourceKind: "working-tree",
           file: { sourceKind: "working-tree", path: "a.ts", previousPath: null },
         },
@@ -1571,7 +1584,7 @@ it.effect(
         Effect.gen(function* () {
           const atom = review.diffPreview({
             environmentId: QUERY_ENVIRONMENT.environmentId,
-            input: { cwd, sourceKind: "working-tree", metadataOnly: true },
+            input: { threadId: ThreadId.make(cwd), sourceKind: "working-tree", metadataOnly: true },
           });
           const registry = yield* mountEnvironmentQuery(atom);
           return yield* readEnvironmentQuery(registry, atom);
@@ -1585,14 +1598,14 @@ it.effect(
       expect(unchanged.sources[0]!.files).toEqual([trackedFile]);
       expect(requests.slice(0, 2)).toEqual([
         {
-          cwd: "/project-unchanged",
+          threadId: "/project-unchanged",
           sourceKind: "working-tree",
           metadataOnly: true,
           includeFileFingerprints: true,
           trackedOnly: true,
         },
         {
-          cwd: "/project-unchanged",
+          threadId: "/project-unchanged",
           sourceKind: "working-tree",
           metadataOnly: true,
           includeFileFingerprints: true,

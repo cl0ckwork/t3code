@@ -295,6 +295,8 @@ type ThreadSettingsSubmenuPage =
 type ThreadSettingsSessionProps = {
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
+  /** The persisted thread, or null for a new task's draft. */
+  readonly threadId: ThreadId | null;
   readonly cwd: string | null;
   readonly providerInstanceId?: ProviderInstanceId;
   readonly lockedProviderInstanceId?: ProviderInstanceId;
@@ -354,7 +356,12 @@ type ThreadSettingsSessionValue = {
   readonly setShowLegacy: (showLegacy: boolean) => void;
   readonly toggleProvider: (providerKey: string) => void;
   /** The provider whose catalog for this folder the picker keeps fresh. */
-  readonly workspaceScan: { readonly instanceId: ProviderInstanceId; readonly cwd: string } | null;
+  readonly workspaceScan: {
+    readonly instanceId: ProviderInstanceId;
+    readonly cwd: string;
+    readonly projectId: ProjectId;
+    readonly threadId: ThreadId | null;
+  } | null;
 };
 
 const ThreadSettingsSessionContext = createContext<ThreadSettingsSessionValue | null>(null);
@@ -674,7 +681,14 @@ function ThreadSettingsSessionProvider(
   const scannedInstanceId =
     providerFilter !== null ? ProviderInstanceId.make(providerFilter) : props.providerInstanceId;
   const workspaceScan =
-    props.cwd && scannedInstanceId ? { instanceId: scannedInstanceId, cwd: props.cwd } : null;
+    props.cwd && props.projectId && scannedInstanceId
+      ? {
+          instanceId: scannedInstanceId,
+          cwd: props.cwd,
+          projectId: props.projectId,
+          threadId: props.threadId,
+        }
+      : null;
 
   const value = {
     environmentId,
@@ -722,6 +736,8 @@ function ThreadSettingsSessionProvider(
           environmentId={environmentId}
           instanceId={workspaceScan.instanceId}
           cwd={workspaceScan.cwd}
+          projectId={workspaceScan.projectId}
+          threadId={workspaceScan.threadId}
         />
       ) : null}
       {props.children}
@@ -734,6 +750,8 @@ function ProviderWorkspaceSnapshotScan(props: {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
   readonly cwd: string;
+  readonly projectId: ProjectId;
+  readonly threadId: ThreadId | null;
 }) {
   useAtomMount(providerWorkspaceSnapshotRefresh(props));
   return null;
@@ -1203,7 +1221,12 @@ function ThreadSettingsMainContent(props: {
         if (result._tag === "Success" && workspaceScan) {
           await refreshProvidersCommand({
             environmentId,
-            input: { ...workspaceScan, fresh: true },
+            input: {
+              instanceId: workspaceScan.instanceId,
+              projectId: workspaceScan.projectId,
+              ...(workspaceScan.threadId === null ? {} : { threadId: workspaceScan.threadId }),
+              fresh: true,
+            },
           });
         }
         return result;
@@ -1651,6 +1674,7 @@ export function ExistingThreadSettingsRouteScreen({
       key={draftKey}
       environmentId={selectedThread.environmentId}
       projectId={selectedThread.projectId}
+      threadId={selectedThread.id}
       cwd={selectedThreadCwd}
       providerInstanceId={modelSelection.instanceId}
       {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
@@ -1696,6 +1720,7 @@ export function NewTaskThreadSettingsRouteScreen() {
     <ThreadSettingsPickerScreen
       environmentId={flow.selectedEnvironmentId}
       projectId={flow.selectedProject?.id ?? null}
+      threadId={null}
       cwd={flow.workspaceCwd}
       {...(flow.selectedModel ? { providerInstanceId: flow.selectedModel.instanceId } : {})}
       providerGroups={flow.providerGroups}

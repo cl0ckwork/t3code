@@ -3,10 +3,12 @@ import {
   isProviderWorkspaceSnapshotCurrent,
   isProviderWorkspaceSnapshotPending,
   PROVIDER_WORKSPACE_SNAPSHOT_TTL_MS,
+  type ProjectId,
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
@@ -290,7 +292,11 @@ function resolveWorkspaceSnapshotStatus(
 interface ProviderWorkspaceSnapshotRefreshTarget {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
+  /** Where the client expects the snapshot. The server resolves the scanned path itself. */
   readonly cwd: string;
+  readonly projectId: ProjectId;
+  /** Only a persisted thread; the server rejects a draft's id. */
+  readonly threadId: ThreadId | null;
 }
 
 /**
@@ -306,7 +312,11 @@ export function createProviderWorkspaceSnapshotRefreshAtomFamily(input: {
   readonly refreshProviders: AtomCommand<
     {
       readonly environmentId: EnvironmentId;
-      readonly input: { readonly instanceId: ProviderInstanceId; readonly cwd: string };
+      readonly input: {
+        readonly instanceId: ProviderInstanceId;
+        readonly projectId: ProjectId;
+        readonly threadId?: ThreadId;
+      };
     },
     { readonly providers: ReadonlyArray<ServerProvider> },
     unknown
@@ -314,8 +324,8 @@ export function createProviderWorkspaceSnapshotRefreshAtomFamily(input: {
 }) {
   // Plain-object keys compare structurally (Effect `Equal`/`Hash`).
   const family = Atom.family((target: ProviderWorkspaceSnapshotRefreshTarget) => {
-    const { environmentId, instanceId, cwd } = target;
-    const key = `${environmentId}:${instanceId}:${cwd}`;
+    const { environmentId, instanceId, cwd, projectId, threadId } = target;
+    const key = `${environmentId}:${instanceId}:${projectId}:${threadId ?? ""}:${cwd}`;
     const findProvider = (providers: ReadonlyArray<ServerProvider> | null) =>
       providers?.find((provider) => provider.instanceId === instanceId);
     const statusAtom = Atom.make((get) =>
@@ -358,7 +368,10 @@ export function createProviderWorkspaceSnapshotRefreshAtomFamily(input: {
         void runAtomCommand(
           registry,
           input.refreshProviders,
-          { environmentId, input: { instanceId, cwd } },
+          {
+            environmentId,
+            input: { instanceId, projectId, ...(threadId === null ? {} : { threadId }) },
+          },
           { reportFailure: false },
         ).then((result) => {
           const refreshedProvider =
@@ -391,5 +404,11 @@ export function createProviderWorkspaceSnapshotRefreshAtomFamily(input: {
   return (
     target: ProviderWorkspaceSnapshotRefreshTarget,
   ): Atom.Atom<ProviderWorkspaceSnapshotRefreshState> =>
-    family({ environmentId: target.environmentId, instanceId: target.instanceId, cwd: target.cwd });
+    family({
+      environmentId: target.environmentId,
+      instanceId: target.instanceId,
+      cwd: target.cwd,
+      projectId: target.projectId,
+      threadId: target.threadId,
+    });
 }

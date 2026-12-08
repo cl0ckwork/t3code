@@ -124,6 +124,7 @@ import { DiffPanelLoadingState } from "../DiffPanelShell";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import type { PullRequestAgentSelectionInput } from "./PullRequestCodeTab";
 import { openOnHostLabel } from "./pullRequestLinkContextMenu";
+import { usePullRequestLinearIssueUrl } from "./usePullRequestLinearIssue";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
 import { pullRequestMarkdownExtensions } from "./pullRequestMarkdown.logic";
 import { PullRequestComposer } from "./PullRequestComposer";
@@ -150,6 +151,7 @@ import {
   pullRequestFindingKey,
   pullRequestHandoffLabels,
   PULL_REQUEST_MERGE_METHOD_LABELS,
+  MERGE_QUEUE_STATE_LABELS,
   checkoutFailureDescription,
   mergeHeadPin,
   seenPullRequestHead,
@@ -517,6 +519,7 @@ export function PullRequestDetailPanel({
     detail,
     observedAt,
   } = usePullRequestDetail(environmentId, reference, matchingListEntry, { loadActivity });
+  const linearUrl = usePullRequestLinearIssueUrl(environmentId, detail);
   const codeTabAvailable = detail === null || detail.capabilities.diff;
   const isTabAvailable = (value: PullRequestDetailTab) =>
     (value !== "code" || codeTabAvailable) && (value !== "guide" || reviewGuidesEnabled);
@@ -819,45 +822,44 @@ export function PullRequestDetailPanel({
   const shownHeadSha = seenHead.sha ?? detail?.headSha;
   const unseenHeadSha =
     detail?.state === "open" && detail.headSha !== shownHeadSha ? detail.headSha : undefined;
-  const [activityRevision, setActivityRevision] = useState<{
+  const [staleCodeRevision, setStaleCodeRevision] = useState<{
     readonly key: string;
     readonly updatedAt: string;
   } | null>(null);
-  const [activityRevalidations, setActivityRevalidations] = useState(0);
-  const coreUpdatedAt = coreDetail?.updatedAt ?? null;
-  if (
-    loadActivity &&
-    coreUpdatedAt !== null &&
-    (activityRevision?.key !== tabScopeKey || activityRevision.updatedAt !== coreUpdatedAt)
-  ) {
-    const next = { key: tabScopeKey, updatedAt: coreUpdatedAt };
-    if (!shouldRefreshPullRequestActivity(activityRevision, next)) {
-      setActivityRevision(next);
-    } else if (!activityQuery.isPending) {
-      // Interrupting a mutation's activity refresh can leave SWR displaying stale data.
-      setActivityRevision(next);
-      setActivityRevalidations((count) => count + 1);
-      setRefreshToken((token) => token + 1);
-    }
-  }
-  const revalidateActivity = useEffectEvent(() => {
-    if (loadActivity) activityQuery.refresh();
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes the activity query after commit when render counts a new detail revision
-  useEffect(() => {
-    if (activityRevalidations > 0) revalidateActivity();
-  }, [activityRevalidations]);
-  useLiveRefresh(
-    () => {
-      detailQuery.refresh();
+  const codeIsStale = staleCodeRevision?.key === tabScopeKey;
+  const staleToastRevisionRef = useRef<string | null>(null);
+  const staleToastRef = useRef<{
+    readonly id: ReturnType<typeof toastManager.add>;
+    readonly key: string;
+  } | null>(null);
+  const backgroundRefreshKeyRef = useRef<string | null>(null);
+  const closeStaleToast = () => {
+    if (staleToastRef.current !== null) toastManager.close(staleToastRef.current.id);
+    staleToastRef.current = null;
+    staleToastRevisionRef.current = null;
+  };
+  const clearStaleCodeRevision = () => {
+    setStaleCodeRevision((current) => (current?.key === tabScopeKey ? null : current));
+    closeStaleToast();
+  };
+  // A stale toast belongs to the pull request that produced it. Do not leave an action around
+  // that can refresh a pull request the reader has already navigated away from.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the imperative toast when the PR scope changes.
+  useEffect(
+    () => () => {
+      if (staleToastRef.current?.key !== tabScopeKey) return;
+      toastManager.close(staleToastRef.current.id);
+      staleToastRef.current = null;
+      staleToastRevisionRef.current = null;
     },
-    { key: `pull-request:${environmentId}:${pullRequestKey}` },
+    [tabScopeKey],
   );
   const invalidate = useAtomCommand(pullRequestEnvironment.invalidate, { reportFailure: false });
   const [isInvalidating, setIsInvalidating] = useState(false);
   const refreshing = isInvalidating || detailQuery.isPending;
   /** Resolves whether the host cache was invalidated before the refetch. */
   const refetchFromHost = async () => {
+    clearStaleCodeRevision();
     setIsInvalidating(true);
     // Atom commands settle without throwing, so reset always runs.
     const invalidated = await invalidate({ environmentId, input: { reference } });
@@ -924,6 +926,68 @@ export function PullRequestDetailPanel({
     [],
   );
   const refreshFromHostOnRequest = useEffectEvent(() => void refreshFromHost());
+  const notifyStaleCode = useEffectEvent(
+    (revision: { readonly key: string; readonly updatedAt: string }) => {
+      const revisionKey = `${revision.key}:${revision.updatedAt}`;
+      if (staleToastRevisionRef.current === revisionKey) return;
+      staleToastRevisionRef.current = revisionKey;
+      const toastId = toastManager.add({
+        type: "warning",
+        title: gt`${select(
+          { term: changeRequestTermKind(terminology) },
+          { mr: "Merge request", cr: "Change request", other: "Pull request" },
+        )} updated`,
+        description: gt`Refresh to load the latest diff.`,
+        actionProps: {
+          children: gt({ context: "verb, menu item" })`Refresh`,
+          onClick: () => {
+            toastManager.close(toastId);
+            staleToastRef.current = null;
+            void refreshFromHost();
+          },
+        },
+      });
+      staleToastRef.current = { id: toastId, key: revision.key };
+    },
+  );
+  const revalidateActivity = useEffectEvent(() => {
+    if (loadActivity) activityQuery.refresh();
+  });
+  const activityRevision = useRef<{ readonly key: string; readonly updatedAt: string } | null>(
+    null,
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new detail revision marks code stale after a background read and revalidates activity
+  useEffect(() => {
+    if (!coreDetail) return;
+    const next = { key: tabScopeKey, updatedAt: coreDetail.updatedAt };
+    if (shouldRefreshPullRequestActivity(activityRevision.current, next)) {
+      if (backgroundRefreshKeyRef.current === tabScopeKey) {
+        const revision = { key: tabScopeKey, updatedAt: coreDetail.updatedAt };
+        backgroundRefreshKeyRef.current = null;
+        setStaleCodeRevision(revision);
+        notifyStaleCode(revision);
+      }
+      // Let an existing read settle before revalidating the new revision. Interrupting a
+      // mutation's activity refresh can leave SWR displaying its previous value.
+      if (activityQuery.isPending) return;
+      revalidateActivity();
+    }
+    activityRevision.current = next;
+  }, [activityQuery.isPending, coreDetail, tabScopeKey]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a settled read ends the background-refresh window the query owns.
+  useEffect(() => {
+    if (!detailQuery.isPending) backgroundRefreshKeyRef.current = null;
+  }, [detailQuery.isPending]);
+  // Returning to the window may read metadata through the server cache, but never replaces an
+  // in-progress review's diff. A changed revision becomes an explicit refresh choice instead.
+  const refreshFromBackground = useEffectEvent(() => {
+    backgroundRefreshKeyRef.current = tabScopeKey;
+    detailQuery.refresh();
+  });
+  useLiveRefresh(refreshFromBackground, {
+    key: `pull-request:${environmentId}:${pullRequestKey}`,
+    intervalMs: null,
+  });
   const appliedForcedToken = useRef(forcedRefreshToken);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new forced refresh token invalidates the host cache and refetches
   useEffect(() => {
@@ -1584,9 +1648,12 @@ export function PullRequestDetailPanel({
   const conflicting = isPullRequestConflicting(detail);
   const autoMergeArmed = detail?.state === "open" && detail.autoMergeEnabled === true;
   const armedMergeMethod = detail?.autoMergeMethod;
-  const armedAutoMergeLabel = armedMergeMethod
-    ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
-    : gt`Auto-merge`;
+  const mergeQueue = autoMergeArmed ? detail.mergeQueue : undefined;
+  const armedAutoMergeLabel = mergeQueue
+    ? gt`Queued (#${{ position: mergeQueue.position }}, ${{ state: MERGE_QUEUE_STATE_LABELS[mergeQueue.state] }})`
+    : armedMergeMethod
+      ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
+      : gt`Auto-merge`;
   const workflowApprovalsRequired =
     detail?.state === "open" ? (detail.workflowApprovalsRequired ?? 0) : 0;
   const freshness = detail === null ? null : resolveBaseFreshness(detail);
@@ -1764,6 +1831,7 @@ export function PullRequestDetailPanel({
       >
         <PullRequestDetailCrumbs
           detail={detail}
+          linearUrl={linearUrl}
           threadRef={threadRef}
           toneClassName={statePresentation?.toneClassName ?? null}
           condensed={condensed}
@@ -1832,6 +1900,7 @@ export function PullRequestDetailPanel({
               />
               {checkoutControl}
               <PullRequestActionsMenu
+                linearUrl={linearUrl}
                 environmentId={environmentId}
                 reference={reference}
                 pullRequestKey={pullRequestKey}
@@ -1845,6 +1914,7 @@ export function PullRequestDetailPanel({
                 }
                 onThreadPickerOpenChange={setThreadPickerOpen}
                 refreshing={refreshing}
+                codeIsStale={codeIsStale}
                 refreshFromHost={refreshFromHost}
                 handoff={handoff}
                 attachesToComposer={attachTarget !== null}
@@ -1862,6 +1932,7 @@ export function PullRequestDetailPanel({
                 onActingEnvironmentChange={selectActingEnvironment}
                 can={can}
                 autoMergeArmed={autoMergeArmed}
+                mergeQueued={mergeQueue !== undefined}
                 showsDraftToggle={showsDraftToggle}
                 showsMergeNow={showsMergeNow}
                 showsAutoMerge={showsAutoMerge}

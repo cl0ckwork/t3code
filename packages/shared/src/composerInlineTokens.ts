@@ -26,14 +26,155 @@ export type ComposerInlineToken =
 
 export interface CollectComposerInlineTokensOptions {
   readonly preserveTrailingFrom?: ReadonlyArray<ComposerInlineToken>;
+  /**
+   * Frontends may render known provider slash skills as inline chips. This is
+   * intentionally opt-in: server-side skill extraction remains `$`-only so a
+   * provider command such as `/plan` can never become a Codex skill input.
+   */
+  readonly knownSlashSkillNames?: ReadonlySet<string>;
   /** Formulas keep their literal tokens; without it, nothing is read as math. */
   readonly findMath?: FindMathRanges;
 }
 
+interface MarkdownCodeRange {
+  readonly start: number;
+  readonly end: number;
+  readonly isUnclosed: boolean;
+}
+
+function isEscaped(text: string, index: number): boolean {
+  let slashCount = 0;
+  for (let cursor = index - 1; cursor >= 0 && text[cursor] === "\\"; cursor -= 1) {
+    slashCount += 1;
+  }
+  return slashCount % 2 === 1;
+}
+
+function lineEndAfter(text: string, start: number): number {
+  const newline = text.indexOf("\n", start);
+  return newline === -1 ? text.length : newline + 1;
+}
+
+function isBlankLineAt(text: string, start: number): boolean {
+  let index = start;
+  while (text[index] === " " || text[index] === "\t") index += 1;
+  return index === text.length || text[index] === "\n";
+}
+
+// Source ranges where composer syntax is literal code. A full Markdown parser would be heavier
+// on every draft update and would not keep the exact source ranges inline chips need.
+function collectMarkdownCodeRanges(text: string): ReadonlyArray<MarkdownCodeRange> {
+  const fencedRanges: MarkdownCodeRange[] = [];
+  let lineStart = 0;
+  let openFence: { readonly marker: string; readonly start: number } | undefined;
+
+  while (lineStart < text.length) {
+    const lineEnd = lineEndAfter(text, lineStart);
+    const line = text.slice(lineStart, lineEnd);
+    const fence = /^[ \t]{0,3}(`{3,}|~{3,})/.exec(line);
+
+    if (!openFence) {
+      if (fence && !isEscaped(text, lineStart + (fence[0].length - (fence[1]?.length ?? 0)))) {
+        openFence = { marker: fence[1] ?? "", start: lineStart };
+      }
+    } else if (fence) {
+      const marker = fence[1] ?? "";
+      if (
+        marker[0] === openFence.marker[0] &&
+        marker.length >= openFence.marker.length &&
+        /^[ \t]*(?:\n|$)/.test(line.slice(fence[0].length))
+      ) {
+        fencedRanges.push({ start: openFence.start, end: lineEnd, isUnclosed: false });
+        openFence = undefined;
+      }
+    }
+
+    lineStart = lineEnd;
+  }
+
+  if (openFence) {
+    fencedRanges.push({ start: openFence.start, end: text.length, isUnclosed: true });
+  }
+
+  const inlineRanges: MarkdownCodeRange[] = [];
+  let cursor = 0;
+  let fenceIndex = 0;
+  let openInline: { readonly marker: string; readonly start: number } | undefined;
+  while (cursor < text.length) {
+    let fencedRange = fencedRanges[fenceIndex];
+    while (fencedRange && fencedRange.end <= cursor) {
+      fenceIndex += 1;
+      fencedRange = fencedRanges[fenceIndex];
+    }
+    if (fencedRange && fencedRange.start <= cursor) {
+      cursor = fencedRange.end;
+      continue;
+    }
+
+    // Inline code cannot cross a paragraph break, so a span still being typed ends at a blank line.
+    if (openInline && text[cursor] === "\n" && isBlankLineAt(text, cursor + 1)) {
+      inlineRanges.push({ start: openInline.start, end: cursor + 1, isUnclosed: true });
+      openInline = undefined;
+      cursor += 1;
+      continue;
+    }
+
+    if (text[cursor] !== "`" || isEscaped(text, cursor)) {
+      cursor += 1;
+      continue;
+    }
+
+    let markerEnd = cursor + 1;
+    while (text[markerEnd] === "`") {
+      markerEnd += 1;
+    }
+    const marker = text.slice(cursor, markerEnd);
+
+    if (!openInline) {
+      openInline = { marker, start: cursor };
+    } else if (marker === openInline.marker) {
+      inlineRanges.push({ start: openInline.start, end: markerEnd, isUnclosed: false });
+      openInline = undefined;
+    }
+    cursor = markerEnd;
+  }
+
+  if (openInline) {
+    inlineRanges.push({ start: openInline.start, end: text.length, isUnclosed: true });
+  }
+
+  return [...fencedRanges, ...inlineRanges].sort((left, right) => left.start - right.start);
+}
+
+function rangeOverlapsMarkdownCode(
+  ranges: ReadonlyArray<MarkdownCodeRange>,
+  start: number,
+  end: number,
+): boolean {
+  return ranges.some((range) => start < range.end && end > range.start);
+}
+
+/** True when the composer cursor is inside a fenced or inline Markdown code span. */
+export function isComposerMarkdownCodePosition(text: string, position: number): boolean {
+  const cursor = Math.max(0, Math.min(text.length, Math.floor(position)));
+  return collectMarkdownCodeRanges(text).some(
+    (range) =>
+      range.start <= cursor && (cursor < range.end || (range.isUnclosed && cursor === range.end)),
+  );
+}
+
+// Amounts such as "$20", "$20k", "$100M", and "$1e6" stay prose, because any matched `$name`
+// becomes a chip. A token needs a letter; any currency symbol is accepted as the sigil.
 const SKILL_MENTION_SOURCE =
   /(^|\s)\p{Sc}(?![0-9][0-9_]*(?:[kKmMbBtT]|[eE][0-9]+)?(?:\s|$))(?=[a-zA-Z0-9:_-]*[a-zA-Z])([a-zA-Z0-9][a-zA-Z0-9:_-]*)/u
     .source;
 const SKILL_TOKEN_REGEX = new RegExp(`${SKILL_MENTION_SOURCE}(?=\\s)`, "gu");
+const SLASH_SKILL_TOKEN_REGEX = /(^|\s)\/([a-zA-Z][a-zA-Z0-9:_-]*)(?=\s)/g;
+/**
+ * Skill mentions in a sent prompt, which may also end at the end of the text.
+ * Group 1 is the leading delimiter and group 2 the skill name. The pattern is
+ * global, so use it with `matchAll` or `replace`, not `test` or `exec`.
+ */
 export const SKILL_MENTION_PATTERN = new RegExp(`${SKILL_MENTION_SOURCE}(?=\\s|$)`, "gu");
 const MENTION_TOKEN_REGEX = /(^|\s)@(?:"((?:\\.|[^"\\])*)"|([^\s@"]+))(?=\s)/g;
 // Bound unmatched-bracket rescans to avoid quadratic work; only basenames survive, and common filesystems cap them at 255.
@@ -165,7 +306,10 @@ export function collectComposerInlineTokens(
   text: string,
   options: CollectComposerInlineTokensOptions = {},
 ): ReadonlyArray<ComposerInlineToken> {
-  const matches = collectMentionTokens(text);
+  const markdownCodeRanges = collectMarkdownCodeRanges(text);
+  const matches = collectMentionTokens(text).filter(
+    (match) => !rangeOverlapsMarkdownCode(markdownCodeRanges, match.start, match.end),
+  );
 
   for (const match of text.matchAll(SKILL_TOKEN_REGEX)) {
     const fullMatch = match[0];
@@ -176,6 +320,9 @@ export function collectComposerInlineTokens(
     }
     const start = (match.index ?? 0) + prefix.length;
     const end = start + fullMatch.length - prefix.length;
+    if (rangeOverlapsMarkdownCode(markdownCodeRanges, start, end)) {
+      continue;
+    }
     matches.push({
       type: "skill",
       value,
@@ -185,10 +332,35 @@ export function collectComposerInlineTokens(
     });
   }
 
+  const knownSlashSkillNames = options.knownSlashSkillNames;
+  if (knownSlashSkillNames && knownSlashSkillNames.size > 0) {
+    for (const match of text.matchAll(SLASH_SKILL_TOKEN_REGEX)) {
+      const fullMatch = match[0];
+      const prefix = match[1] ?? "";
+      const value = match[2] ?? "";
+      if (!value || !knownSlashSkillNames.has(value)) {
+        continue;
+      }
+      const start = (match.index ?? 0) + prefix.length;
+      const end = start + fullMatch.length - prefix.length;
+      if (rangeOverlapsMarkdownCode(markdownCodeRanges, start, end)) {
+        continue;
+      }
+      matches.push({
+        type: "skill",
+        value,
+        source: text.slice(start, end),
+        start,
+        end,
+      });
+    }
+  }
+
   for (const token of options.preserveTrailingFrom ?? []) {
     if (
       token.end === text.length &&
       text.slice(token.start, token.end) === token.source &&
+      !rangeOverlapsMarkdownCode(markdownCodeRanges, token.start, token.end) &&
       !matches.some(
         (match) =>
           match.type === token.type && match.start === token.start && match.end === token.end,

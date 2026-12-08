@@ -191,12 +191,12 @@ import {
   VcsStatusStreamEvent,
 } from "./git.ts";
 import {
-  ReviewBranchCommitsInput,
+  ReviewBranchCommitsRequest,
   ReviewBranchCommitsResult,
-  ReviewDiffFileContentsInput,
+  ReviewDiffFileContentsRequest,
   ReviewDiffFileContentsResult,
   ReviewDiffPreviewError,
-  ReviewDiffPreviewInput,
+  ReviewDiffPreviewRequest,
   ReviewDiffPreviewResult,
 } from "./review.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
@@ -818,7 +818,15 @@ const WsServerGetConfigRpc = Rpc.make(WS_METHODS.serverGetConfig, {
 export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProviders, {
   payload: Schema.Struct({
     instanceId: Schema.optional(ProviderInstanceId),
-    cwd: Schema.optional(TrimmedNonEmptyString),
+    /**
+     * Server-owned workspace identity for a scoped skills/commands scan. The
+     * server resolves its path from persisted project and thread state; a
+     * client never supplies a filesystem path.
+     */
+    projectId: Schema.optional(ProjectId),
+    threadId: Schema.optional(ThreadId),
+    /** With `instanceId` and `projectId`: rescan the workspace's skills and
+     * slash commands even when a snapshot for that workspace already exists. */
     fresh: Schema.optional(Schema.Boolean),
     /** Bypass model caches; explicit rediscovery may open sessions, background refreshes must not. */
     refreshModels: Schema.optional(Schema.Boolean),
@@ -848,11 +856,11 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
     providerCatalogsOnDemand: Schema.optional(Schema.Boolean),
     /**
      * Reply with no providers; the config stream carries the result. For callers that only wait
-     * for the refresh. Ignored with `instanceId` and `cwd`, whose reply is the snapshot.
+     * for the refresh. Ignored with `instanceId` and `projectId`, whose reply is the snapshot.
      */
     omitProviders: Schema.optional(Schema.Boolean),
     /**
-     * With `providerCatalogsOnDemand`, a cwd reply also carries the machine slash command names
+     * With `providerCatalogsOnDemand`, a workspace reply also carries the machine slash command names
      * and skills with their `catalogDigest`. Sent by a client whose held lists are not current.
      */
     machineCatalog: Schema.optional(Schema.Boolean),
@@ -2104,19 +2112,19 @@ const WsVcsInitRpc = Rpc.make(WS_METHODS.vcsInit, {
 });
 
 const WsReviewGetBranchCommitsRpc = Rpc.make(WS_METHODS.reviewGetBranchCommits, {
-  payload: ReviewBranchCommitsInput,
+  payload: ReviewBranchCommitsRequest,
   success: ReviewBranchCommitsResult,
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
 const WsReviewGetDiffPreviewRpc = Rpc.make(WS_METHODS.reviewGetDiffPreview, {
-  payload: ReviewDiffPreviewInput,
+  payload: ReviewDiffPreviewRequest,
   success: ReviewDiffPreviewResult,
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
 const WsReviewGetDiffFileContentsRpc = Rpc.make(WS_METHODS.reviewGetDiffFileContents, {
-  payload: ReviewDiffFileContentsInput,
+  payload: ReviewDiffFileContentsRequest,
   success: ReviewDiffFileContentsResult,
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });

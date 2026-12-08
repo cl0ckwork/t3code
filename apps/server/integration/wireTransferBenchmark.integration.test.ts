@@ -2703,7 +2703,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const wsWorkspace = yield* openWs();
       const beforeReviewDiff = wsWorkspace.recorder.totals();
       const diffPreview = yield* wsWorkspace.client[WS_METHODS.reviewGetDiffPreview]({
-        cwd: BENCH_WORKSPACE_ROOT,
+        threadId: FOLDED_THREAD_ID,
         sourceKind: "working-tree",
       }).pipe(Effect.orDie);
       assert.equal(diffPreview.sources.length, 1);

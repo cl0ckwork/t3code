@@ -13966,5 +13966,10 @@
   "58e50732a57c3e94": "Wird entfernt, wenn du dich von T3 Connect abmeldest oder das Konto wechselst.",
   "5a6ecd53c23f1ef1": [["address"], " · direkt gekoppelt"],
   "d26940b4c84bc412": "Direkte Kopplung fehlgeschlagen",
-  "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt."
+  "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt.",
+  "9f5e0b2f6320d0e4": ["In der Warteschlange (#", ["position"], ")"],
+  "a8edc9a3b31cf829": "Aus der Warteschlange entfernen?",
+  "c868b348e6b2f4b0": "Aus der Warteschlange entfernen",
+  "7cd47d785929c136": "Aktualisiere diesen Host, um Live-Workspace-Diffs zu sehen.",
+  "fd0f01dc4bb5cde6": "Aktualisiere diesen Host, um Workspace-Skills zu nutzen."
 }

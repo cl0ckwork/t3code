@@ -234,6 +234,11 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
                   {formatContextWindowCompactionMessage(threshold, m)}
                 </span>
               ) : null}
+              {usage.compactedSinceReport ? (
+                <span className="text-muted-foreground">
+                  {gt`Measured before the last compaction. Updates on the next model request.`}
+                </span>
+              ) : null}
             </>
           }
         />

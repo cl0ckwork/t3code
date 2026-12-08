@@ -55,18 +55,22 @@ import {
   type ReviewGitSectionKind,
   resolveReviewSelectedSectionId,
 } from "./reviewModel.ts";
+import { serverEnvironment } from "../../state/server.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
-/** A git preview of the thread's folder, or nothing while it cannot be read. */
+/**
+ * A git preview of the thread's folder, or nothing while it cannot be read. Fork: the host
+ * resolves the folder from the thread, so a host without thread-scoped diffs gets no request.
+ */
 function useGitPreview(
   environmentId: EnvironmentId,
-  cwd: string | null,
+  threadId: ThreadId | null,
   sourceKind: ReviewGitSectionKind,
 ) {
   const atom =
-    cwd === null
+    threadId === null
       ? null
-      : reviewEnvironment.diffPreview({ environmentId, input: { cwd, sourceKind } });
+      : reviewEnvironment.diffPreview({ environmentId, input: { threadId, sourceKind } });
   return { atom, result: useOptionalAtomValue(atom) };
 }
 
@@ -98,9 +102,15 @@ export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewIn
   }));
   const { thread, cwd, projectName } = useThreadWorkspace(threadRef);
   const access = useFilesystemReadAccess(environmentId);
-  const gitCwd = access.canReadFiles ? cwd : null;
-  const workingTree = useGitPreview(environmentId, gitCwd, "working-tree");
-  const branch = useGitPreview(environmentId, gitCwd, "branch-range");
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const gitThreadId =
+    access.canReadFiles &&
+    cwd !== null &&
+    serverConfig?.environment.capabilities.threadScopedReviewDiffs === true
+      ? threadId
+      : null;
+  const workingTree = useGitPreview(environmentId, gitThreadId, "working-tree");
+  const branch = useGitPreview(environmentId, gitThreadId, "branch-range");
   const previewFor = (kind: ReviewGitSectionKind) =>
     kind === "working-tree" ? workingTree : branch;
   const gitSections = [workingTree, branch].flatMap(

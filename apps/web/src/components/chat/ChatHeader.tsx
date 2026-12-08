@@ -50,6 +50,8 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
+import { worktreeLabel } from "@t3tools/client-runtime/state/worktree-colors";
+import { useQuietThreadShell } from "../../state/entities";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
@@ -104,6 +106,8 @@ export const ChatHeader = memo(function ChatHeader({
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
   const [collapseParentTitle, setCollapseParentTitle] = useState(false);
   const activeThreadRef = scopeThreadRef(activeThreadEnvironmentId, activeThreadId);
+  const activeThreadShell = useQuietThreadShell(isServerThread ? activeThreadRef : null);
+  const activeWorktreePath = activeThreadShell?.worktreePath?.trim() || null;
   const canOperateThread = useEnvironmentScope(
     activeThreadEnvironmentId,
     AuthOrchestrationOperateScope,
@@ -309,6 +313,32 @@ export const ChatHeader = memo(function ChatHeader({
                   showTitle={false}
                   variant="cap-aligned"
                 />
+              </SharedTooltipTrigger>
+            </WorkspaceBreadcrumbItem>
+            <WorkspaceBreadcrumbSeparator>
+              <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
+            </WorkspaceBreadcrumbSeparator>
+          </>
+        ) : null}
+        {activeWorktreePath ? (
+          <>
+            <WorkspaceBreadcrumbItem className="shrink">
+              <SharedTooltipTrigger
+                render={
+                  <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground" />
+                }
+                label={
+                  <T>
+                    Worktree: <Var>{activeWorktreePath}</Var>
+                  </T>
+                }
+              >
+                <WorkspaceBreadcrumbText className="max-w-40">
+                  {worktreeLabel({
+                    branch: activeThreadShell?.branch ?? null,
+                    worktreePath: activeWorktreePath,
+                  })}
+                </WorkspaceBreadcrumbText>
               </SharedTooltipTrigger>
             </WorkspaceBreadcrumbItem>
             <WorkspaceBreadcrumbSeparator>

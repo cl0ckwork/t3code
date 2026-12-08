@@ -448,6 +448,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     linkedEnvironments: useLinkedEnvironments(props.environmentId),
     currentThreadId: props.selectedThread.id,
     projectCwd: props.projectCwd,
+    workspaceProjectId: project?.id ?? null,
     pullRequestProjectId: props.serverConfig ? (project?.id ?? null) : null,
     pullRequestRepository: project?.repositoryIdentity?.displayName ?? null,
     threadPullRequests: props.selectedThread.pullRequests,
@@ -602,12 +603,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       return;
     }
     if (sent.value === null) return;
-    if (isSkillReloadCommand(draftAtSend.text) && props.projectCwd) {
+    if (isSkillReloadCommand(draftAtSend.text)) {
+      // Fork: the server resolves the workspace from the project and thread, never a client path.
       void refreshProviders({
         environmentId: props.environmentId,
         input: {
           instanceId: currentModelSelection.instanceId,
-          cwd: props.projectCwd,
+          projectId: props.selectedThread.projectId,
+          threadId: props.selectedThread.id,
           fresh: true,
         },
       });
@@ -784,7 +787,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         {props.draftControls}
         {!isSubmissionLocked &&
         composerMenu.trigger &&
-        (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
+        (composerMenu.items.length > 0 ||
+          composerMenu.error !== null ||
+          composerMenu.trigger.kind === "pull-request") ? (
           <ComposerPopoverAnchor>
             <ComposerCommandPopover
               items={composerMenu.items}

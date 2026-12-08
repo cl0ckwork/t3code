@@ -528,10 +528,29 @@ const layerKnownWorkspaces = KnownWorkspaces.layer.pipe(
   Layer.provide(GitVcsDriver.layer),
 );
 
+const layerTaskFolders = TaskFolders.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      TaskFolderStore.layer,
+      LayoutCommandApprovals.layer,
+      ManagedPolicy.layer,
+      ProjectStore.layer,
+      ProjectionStoreV2.layer,
+      VcsProcess.layer,
+    ),
+  ),
+  Layer.provide(layerGitWorkflow),
+);
+
 const layerReview = ReviewService.layer.pipe(
-  Layer.provideMerge(layerKnownWorkspaces),
+  // Review requests resolve their workspace through V2 projections. Keep the
+  // stores local to this read-only service; they share the runtime SqlClient
+  // and avoid coupling the VCS layer to orchestration runtime construction.
+  Layer.provideMerge(ProjectionStoreV2.layer),
+  Layer.provideMerge(ProjectStore.layer),
   Layer.provideMerge(GitVcsDriver.layer),
   Layer.provideMerge(layerVcsDriverRegistry),
+  Layer.provide(layerTaskFolders),
 );
 
 const layerVcs = Layer.empty.pipe(
@@ -655,20 +674,6 @@ const layerScheduledTaskWebhookOrigin = Layer.effect(
       };
     });
   }),
-);
-
-const layerTaskFolders = TaskFolders.layer.pipe(
-  Layer.provide(
-    Layer.mergeAll(
-      TaskFolderStore.layer,
-      LayoutCommandApprovals.layer,
-      ManagedPolicy.layer,
-      ProjectStore.layer,
-      ProjectionStoreV2.layer,
-      VcsProcess.layer,
-    ),
-  ),
-  Layer.provide(layerGitWorkflow),
 );
 
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
@@ -907,7 +912,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(TraceDiagnostics.layer),
   Layer.provideMerge(TriageService.layer.pipe(Layer.provide(GitVcsDriver.layer))),
   // Layers memoize by reference, so this is the same policy the settings layer reads.
-  Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),
+  Layer.provideMerge(AnalyticsService.layerDisabled),
   Layer.provideMerge(ExternalLauncher.layer),
   Layer.provideMerge(RemoteOpenTargets.layer),
   Layer.provideMerge(DirectEndpoints.layer.pipe(Layer.provide(layerServerEnvironment))),

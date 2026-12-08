@@ -766,11 +766,14 @@ export function PullRequestsPage() {
     setPage(collapsedPage());
   };
 
+  // Return to an up-to-date list when the reader comes back to it, but do not periodically
+  // reorder a list someone may be actively scanning. The explicit Refresh control is the only
+  // action that bypasses the server cache.
   useLiveRefresh(
     () => {
       refreshList(true);
     },
-    { enabled: pullRequestsSupported },
+    { enabled: pullRequestsSupported, intervalMs: null },
   );
 
   const viewers = baselineQuery.data?.viewers ?? listData?.viewers ?? EMPTY_VIEWERS;

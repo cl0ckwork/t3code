@@ -1072,18 +1072,23 @@ function CheckoutGitActionsControl({
   // Same input and workspace revision as the Diff panel's branch query, so both read one
   // cached result, under the same status detail.
   const changesStatusRevision = branchChangesStatusRevision(gitStatusForActions) ?? null;
+  // A draft has no server thread to scope the review to yet.
+  const changesServerThread = useQuietThreadShell(activeThreadRef ?? null);
   const changesPreview = useEnvironmentQuery(
     showChanges &&
       isRepo &&
       canReadFiles &&
       changesStatusRevision !== null &&
       activeEnvironmentId !== null &&
+      serverConfig?.environment.capabilities.threadScopedReviewDiffs === true &&
+      changesServerThread !== null &&
       gitCwd !== null
       ? revisionedQuery(
           reviewEnvironment.diffPreview({
             environmentId: activeEnvironmentId,
             input: {
-              cwd: gitCwd,
+              threadId: changesServerThread.id,
+              repositoryCwd: gitCwd,
               ...(changesBaseRef ? { baseRef: changesBaseRef } : {}),
               ignoreWhitespace,
               metadataOnly: true,

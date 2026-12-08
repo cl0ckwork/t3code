@@ -13973,5 +13973,10 @@
   "58e50732a57c3e94": "Supprimé lorsque vous vous déconnectez de T3 Connect ou changez de compte.",
   "5a6ecd53c23f1ef1": [["address"], " · associé directement"],
   "d26940b4c84bc412": "Impossible d’associer directement",
-  "cf60d69dc03bf548": "Cette route a été modifiée ou supprimée pendant l’association."
+  "cf60d69dc03bf548": "Cette route a été modifiée ou supprimée pendant l’association.",
+  "9f5e0b2f6320d0e4": ["En file d’attente (#", ["position"], ")"],
+  "a8edc9a3b31cf829": "Retirer de la file d’attente ?",
+  "c868b348e6b2f4b0": "Retirer de la file d’attente",
+  "7cd47d785929c136": "Mettez à jour cet hôte pour voir les diffs de l’espace de travail en direct.",
+  "fd0f01dc4bb5cde6": "Mettez à jour cet hôte pour utiliser les skills de l’espace de travail."
 }

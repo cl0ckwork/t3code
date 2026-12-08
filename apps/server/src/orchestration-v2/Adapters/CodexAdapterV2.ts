@@ -56,7 +56,10 @@ import {
   type TurnItemId,
 } from "@t3tools/contracts";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import {
+  collectComposerInlineTokens,
+  SKILL_MENTION_PATTERN,
+} from "@t3tools/shared/composerInlineTokens";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -150,6 +153,7 @@ import {
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
+import { isSkillDisabled } from "@t3tools/shared/agentTools";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   MCP_APP_EXTENSION_ID,
@@ -575,6 +579,65 @@ function codexItemStatus(status: "inProgress" | "completed" | "failed" | "declin
  */
 function codexSkillMentionText(text: string): string {
   return text.replace(SKILL_MENTION_PATTERN, "$1$$$2");
+}
+
+type CodexSkillInput = Extract<CodexSchema.V2TurnStartParams__UserInput, { type: "skill" }>;
+
+// Visible `$skill` text alone does not load a skill in Codex; the native skill input does.
+// The appended delimiter lets the shared parser see a trailing skill; code spans stay literal.
+function selectedCodexSkillNames(text: string): ReadonlyArray<string> {
+  return [
+    ...new Set(
+      collectComposerInlineTokens(`${text} `)
+        .filter((token) => token.type === "skill")
+        .map((token) => token.value),
+    ),
+  ];
+}
+
+export function resolveCodexSkillInputs(input: {
+  readonly text: string;
+  readonly skills: ReadonlyArray<
+    Pick<CodexSchema.V2SkillsListResponse__SkillMetadata, "enabled" | "name" | "path">
+  >;
+  readonly disabledSkills?: ReadonlyArray<string>;
+}): { readonly inputs: ReadonlyArray<CodexSkillInput> } | { readonly missingSkillName: string } {
+  const names = selectedCodexSkillNames(input.text);
+  // skills/list is not thread-scoped, so it cannot see the thread's disabledSkills session flags.
+  const disabledSkills = input.disabledSkills ?? [];
+  const skillsByName = new Map(
+    input.skills
+      .filter((skill) => skill.enabled && !isSkillDisabled(disabledSkills, skill.name))
+      .map((skill) => [skill.name, skill]),
+  );
+  const missingSkillName = names.find((name) => !skillsByName.has(name));
+  if (missingSkillName !== undefined) {
+    return { missingSkillName };
+  }
+
+  return {
+    inputs: names.flatMap((name) => {
+      const skill = skillsByName.get(name);
+      return skill === undefined
+        ? []
+        : [{ type: "skill" as const, name: skill.name, path: skill.path }];
+    }),
+  };
+}
+
+/**
+ * A selected skill must come from the workspace the turn will run in. Codex
+ * may return entries for other workspaces in the same response; using one as
+ * a fallback would attach an arbitrary same-named skill to this turn.
+ */
+export function codexSkillsForWorkspace(
+  data: ReadonlyArray<CodexSchema.V2SkillsListResponse__SkillsListEntry>,
+  cwd: string | null,
+): ReadonlyArray<CodexSchema.V2SkillsListResponse__SkillMetadata> | undefined {
+  if (cwd === null) {
+    return data.flatMap((entry) => entry.skills);
+  }
+  return data.find((entry) => entry.cwd === cwd)?.skills;
 }
 
 const BACKGROUND_COMMAND_DETAIL_COMMAND_MAX_LENGTH = 200;
@@ -4331,12 +4394,55 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           },
         );
 
+        const resolveSelectedCodexSkillInputs = Effect.fn(
+          "CodexAdapterV2.resolveSelectedSkillInputs",
+        )(function* (input: {
+          readonly text: string;
+          readonly cwd: string | null;
+          readonly threadId: ThreadId;
+        }) {
+          if (selectedCodexSkillNames(input.text).length === 0) {
+            return [];
+          }
+          const response = yield* client
+            .request("skills/list", {
+              ...(input.cwd === null ? {} : { cwds: [input.cwd] }),
+              // A picker result may be stale by the time the user sends. A
+              // native skill input has to reference a skill Codex can read now.
+              forceReload: true,
+            })
+            .pipe(
+              Effect.mapError((cause) =>
+                toProtocolError("Failed to resolve the selected Codex skill.", cause),
+              ),
+            );
+          const skills = codexSkillsForWorkspace(response.data, input.cwd);
+          if (skills === undefined) {
+            return yield* toProtocolError(
+              "Could not resolve the selected Codex skill for this workspace. Refresh the picker and try again.",
+            );
+          }
+          const disabledSkills = (yield* readMcpSession(input.threadId))?.tools?.disabledSkills;
+          const resolved = resolveCodexSkillInputs({
+            text: input.text,
+            skills,
+            ...(disabledSkills === undefined ? {} : { disabledSkills }),
+          });
+          if ("missingSkillName" in resolved) {
+            return yield* toProtocolError(
+              `Skill '$${resolved.missingSkillName}' is no longer available in this workspace. Refresh the picker and try again.`,
+            );
+          }
+          return resolved.inputs;
+        });
+
         const toCodexInput = Effect.fn("CodexAdapterV2.toCodexInput")(function* (
-          turnInput: Pick<
-            | ProviderAdapter.ProviderAdapterV2TurnInput
-            | ProviderAdapter.ProviderAdapterV2SteerInput,
-            "message"
-          >,
+          turnInput:
+            | Pick<
+                ProviderAdapter.ProviderAdapterV2TurnInput,
+                "message" | "runtimePolicy" | "threadId"
+              >
+            | Pick<ProviderAdapter.ProviderAdapterV2SteerInput, "message" | "threadId">,
         ) {
           const inputItems: Array<CodexSchema.V2TurnStartParams__UserInput> = [];
           const text = yield* providerMessageTextWithAttachmentPaths({
@@ -4361,6 +4467,18 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             { concurrency: 1 },
           );
           inputItems.push(...attachmentItems);
+          inputItems.push(
+            ...(yield* resolveSelectedCodexSkillInputs({
+              text: turnInput.message.text,
+              threadId: turnInput.threadId,
+              // Steer inputs inherit the session's workspace and do not
+              // carry their own runtime policy.
+              cwd:
+                "runtimePolicy" in turnInput
+                  ? turnInput.runtimePolicy.cwd
+                  : input.runtimePolicy.cwd,
+            })),
+          );
           if (inputItems.length === 0) {
             return yield* toProtocolError("Turn requires non-empty text or attachments.");
           }

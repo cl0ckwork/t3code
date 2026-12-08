@@ -188,6 +188,9 @@ export interface ComposerPromptEditorProps {
   cursor: number;
   richTextEnabled?: boolean;
   literalText?: boolean;
+  /** Render known `/skill` invocations as chips alongside currency-prefixed skills. */
+  renderSlashSkillChips?: boolean;
+  /** Draft records behind the prompt's context references, keyed by context id. */
   contextRecords: ComposerDraftContextRecords;
   buildContextClipboardFragment?:
     | ((contextIds: ReadonlyArray<string>) => string | null)
@@ -1127,6 +1130,7 @@ function ComposerPromptEditorTiptapInner(
     cursor,
     richTextEnabled,
     literalText = false,
+    renderSlashSkillChips,
     contextRecords,
     buildContextClipboardFragment,
     importContextFragment,
@@ -1157,6 +1161,10 @@ function ComposerPromptEditorTiptapInner(
   const richText = !literalText && (richTextEnabled ?? false);
   const expandEditorCursor = (text: string, position: number) =>
     literalText ? position : expandCollapsedComposerCursor(text, position);
+  const knownSlashSkillNames =
+    !literalText && renderSlashSkillChips ? new Set(skills.map((skill) => skill.name)) : undefined;
+  const slashSkillSignature =
+    !literalText && renderSlashSkillChips ? skills.map((skill) => skill.name).join("\u001f") : "";
 
   const latestValueRef = useRef(value);
   // The editor config is built once, so its handlers reach the current callbacks through here.
@@ -1187,6 +1195,7 @@ function ComposerPromptEditorTiptapInner(
   const selectionRangeRef = useRef({ start: initialExpandedCursor, end: initialExpandedCursor });
   const isApplyingControlledUpdateRef = useRef(false);
   const hasAppliedControlledSelectionRef = useRef(false);
+  const previousSlashSkillSignatureRef = useRef(slashSkillSignature);
   const citationRequestRef = useRef<ComposerCitationCommentRequest | null>(null);
   const [openCitation, setOpenCitation] = useState<OpenCitationComment | null>(null);
   const citationDraftRef = useRef<{ key: string; comment: string } | null>(null);
@@ -1920,10 +1929,13 @@ function ComposerPromptEditorTiptapInner(
     const initialSelection = !hasAppliedControlledSelectionRef.current || draftChanged;
     hasAppliedControlledSelectionRef.current = true;
     const previousSnapshot = snapshotRef.current;
+    const slashSkillsChanged = previousSlashSkillSignatureRef.current !== slashSkillSignature;
+    previousSlashSkillSignatureRef.current = slashSkillSignature;
     if (
       !initialSelection &&
       previousSnapshot.value === value &&
-      previousSnapshot.cursor === cursor
+      previousSnapshot.cursor === cursor &&
+      !slashSkillsChanged
     ) {
       return;
     }
@@ -1943,7 +1955,14 @@ function ComposerPromptEditorTiptapInner(
     setIsEmpty(value.length === 0);
     const rootElement = editor.view.dom;
     const isFocused = Boolean(rootElement && document.activeElement === rootElement);
-    if (!initialSelection && previousSnapshot.value === value && !isFocused) return;
+    if (
+      !initialSelection &&
+      previousSnapshot.value === value &&
+      !isFocused &&
+      !slashSkillsChanged
+    ) {
+      return;
+    }
 
     isApplyingControlledUpdateRef.current = true;
     const pendingCitation =
@@ -1971,6 +1990,7 @@ function ComposerPromptEditorTiptapInner(
                 buildDocJson(value, skillLabelFor, {
                   styling: richText,
                   literalText,
+                  ...(knownSlashSkillNames ? { knownSlashSkillNames } : {}),
                   isKnownModel,
                 }),
               ),
@@ -1991,6 +2011,7 @@ function ComposerPromptEditorTiptapInner(
             buildDocJson(value, skillLabelFor, {
               styling: richText,
               literalText,
+              ...(knownSlashSkillNames ? { knownSlashSkillNames } : {}),
               isKnownModel,
             }),
           ),
@@ -1999,11 +2020,17 @@ function ComposerPromptEditorTiptapInner(
       );
     } else if (previousSnapshot.value !== value) {
       saveCitationDraft(editor, previousSnapshot.value, draftKey);
+    }
+    // A draft switch built its own document above; the slash-skill rebuild covers the same draft.
+    if (!draftChanged && (previousSnapshot.value !== value || slashSkillsChanged)) {
       editor.commands.setContent(
-        buildDocJson(value, skillLabelFor, { styling: richText, literalText, isKnownModel }),
-        {
-          emitUpdate: false,
-        },
+        buildDocJson(value, skillLabelFor, {
+          styling: richText,
+          literalText,
+          ...(knownSlashSkillNames ? { knownSlashSkillNames } : {}),
+          isKnownModel,
+        }),
+        { emitUpdate: false },
       );
     }
     selectMarkdownOffset(editor, value, normalizedExpandedCursor);
@@ -2044,9 +2071,11 @@ function ComposerPromptEditorTiptapInner(
     editor,
     expandEditorCursor,
     initialExpandedCursor,
+    knownSlashSkillNames,
     literalText,
     richText,
     skillLabelFor,
+    slashSkillSignature,
     isKnownModel,
     value,
   ]);

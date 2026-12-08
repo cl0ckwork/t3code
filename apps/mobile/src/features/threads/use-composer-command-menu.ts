@@ -58,13 +58,14 @@ import {
   formatComposerModelMention,
   rankComposerModelMentions,
 } from "@t3tools/client-runtime/composer-model-mentions";
-import { useAtomRefresh } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
+import { serverEnvironment } from "../../state/server";
 import {
   useComposerPathSearch,
   useComposerPullRequestSearch,
@@ -268,6 +269,7 @@ export function useComposerCommandMenu({
   linkedEnvironments = NO_LINKED_ENVIRONMENTS,
   currentThreadId = null,
   projectCwd,
+  workspaceProjectId,
   pullRequestProjectId = null,
   pullRequestRepository = null,
   threadPullRequests,
@@ -294,6 +296,8 @@ export function useComposerCommandMenu({
   readonly linkedEnvironments?: ReadonlyMap<EnvironmentId, string>;
   readonly currentThreadId?: ThreadId | null;
   readonly projectCwd: string | null;
+  /** Server-owned project identity for workspace skill discovery. */
+  readonly workspaceProjectId: ProjectId | null;
   readonly pullRequestProjectId?: ProjectId | null;
   readonly pullRequestRepository?: string | null;
   readonly threadPullRequests?: ReadonlyArray<ThreadPullRequestLink>;
@@ -312,6 +316,11 @@ export function useComposerCommandMenu({
   readonly onFreshSession?: () => void;
   readonly offersSideChat?: boolean;
 }) {
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  // Never fall back to the pre-capability cwd protocol: that would let a
+  // remote client choose which host directory gets scanned.
+  const supportsWorkspaceProviderSkills =
+    serverConfig?.environment.capabilities.workspaceProviderSkills === true;
   const gt = useGT();
   const messages = useMessages();
   const [localSelection, setLocalSelection] = useState(() => ({
@@ -335,11 +344,18 @@ export function useComposerCommandMenu({
     : [];
   const selectedProviderInstanceId = selectedProviderStatus?.instanceId;
   const refreshWorkspaceSnapshot = useAtomRefresh(
-    environmentId && projectCwd && selectedProviderInstanceId
+    supportsWorkspaceProviderSkills &&
+      environmentId &&
+      projectCwd &&
+      workspaceProjectId &&
+      selectedProviderInstanceId
       ? providerWorkspaceSnapshotRefresh({
           environmentId,
           instanceId: selectedProviderInstanceId,
           cwd: projectCwd,
+          projectId: workspaceProjectId,
+          // A draft's id is not a persisted thread yet; the server would reject it.
+          threadId: hasThread ? (currentThreadId ?? null) : null,
         })
       : idleWorkspaceSnapshotRefreshAtom,
   );
@@ -720,11 +736,13 @@ export function useComposerCommandMenu({
     isLoading:
       trigger?.kind === "pull-request" ? pullRequestSearch.isPending : pathSearch.isPending,
     error:
-      trigger?.kind === "pull-request"
-        ? pullRequestProjectId === null || pullRequestRepository === null
-          ? gt`Pull requests are unavailable for this project.`
-          : pullRequestSearch.error
-        : null,
+      trigger?.kind === "skill" && serverConfig !== null && !supportsWorkspaceProviderSkills
+        ? gt`Update this host to use workspace skills.`
+        : trigger?.kind === "pull-request"
+          ? pullRequestProjectId === null || pullRequestRepository === null
+            ? gt`Pull requests are unavailable for this project.`
+            : pullRequestSearch.error
+          : null,
     onSelect,
   };
 }

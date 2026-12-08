@@ -12,7 +12,10 @@ import * as Layer from "effect/Layer";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { resolveRelayClientTracingConfig } from "./publicConfig.ts";
 
-const relayClientTracingConfig = resolveRelayClientTracingConfig();
+type RelayClientTracingConfig = ReturnType<typeof resolveRelayClientTracingConfig>;
+
+// Fork: no relay traces leave this server, even if a build bakes in an endpoint.
+const relayClientTracingConfig: RelayClientTracingConfig = null;
 
 /**
  * `false` once the environment or a managed policy opted out. Until the desktop has read the
@@ -29,7 +32,7 @@ export const allowedFor = (
 /** Relay traces leave the machine for T3 Connect, so a policy with `telemetry: false` stops them. */
 export const relayLayer = (
   resource: Omit<RelayTracing.RelayClientTracingResource, "serviceInstanceId">,
-  tracingConfig = relayClientTracingConfig,
+  tracingConfig: RelayClientTracingConfig = relayClientTracingConfig,
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {

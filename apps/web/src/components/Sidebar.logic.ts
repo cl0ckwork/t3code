@@ -4,6 +4,7 @@ import {
   resolveThreadConnectionStatus,
   resolveThreadWorkingStartedAt,
 } from "@t3tools/client-runtime/state/models";
+import { isTemporaryWorktreeBranch } from "@t3tools/shared/git";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   filterVisibleThreadListThreads,
@@ -12,6 +13,7 @@ import {
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
+  type ThreadListStatus,
   type ThreadListStatusInput,
 } from "@t3tools/client-runtime/state/thread-status";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -34,6 +36,7 @@ import {
 } from "@t3tools/contracts";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
 import type { AsyncResult } from "effect/reactivity";
+import type { SidebarThreadGrouping, SidebarThreadGroupOrder } from "@t3tools/contracts/settings";
 import {
   effectiveSnoozed,
   hasUnseenRunFailure,
@@ -1146,6 +1149,170 @@ export type SidebarV2TopStatusKind =
   | "waiting"
   | "woke"
   | "working";
+
+export interface SidebarThreadGroup<TThread> {
+  readonly key: string;
+  readonly label: string;
+  readonly threads: readonly TThread[];
+}
+
+export const SIDEBAR_THREAD_GROUPING_LABELS: Record<SidebarThreadGrouping, string> = {
+  none: "None",
+  workspace: "Workspace",
+  project: "Project",
+  branch: "Branch",
+  status: "Status",
+};
+
+export const SIDEBAR_THREAD_GROUP_ORDER_LABELS: Record<SidebarThreadGroupOrder, string> = {
+  recent_activity: "Recent activity",
+  name: "Name",
+};
+
+function displayWorktreeBranch(branch: string | null): string | null {
+  const trimmed = branch?.trim();
+  return trimmed && !isTemporaryWorktreeBranch(trimmed) ? trimmed : null;
+}
+
+const SIDEBAR_THREAD_STATUS_GROUP_LABELS: Record<ThreadListStatus, string> = {
+  approval: "Needs approval",
+  input: "Needs input",
+  request: "Guest request",
+  preparing: "Setting up",
+  working: "Working",
+  waiting: "Monitoring",
+  failed: "Failed",
+  limited: "Usage limited",
+  ready: "Ready",
+  connecting: "Connecting",
+  reconnecting: "Reconnecting",
+  offline: "Offline",
+};
+
+/**
+ * Assigns every session exactly one sidebar group. Callers supply project and
+ * workspace presentation because a shell intentionally only persists its
+ * project id and optional worktree path.
+ */
+export function groupSidebarThreads<
+  TThread extends Pick<
+    SidebarThreadSummary,
+    "environmentId" | "projectId" | "worktreePath" | "branch"
+  >,
+>(input: {
+  readonly grouping: SidebarThreadGrouping;
+  readonly groupOrder: SidebarThreadGroupOrder;
+  readonly threads: readonly TThread[];
+  readonly getProject: (
+    thread: TThread,
+  ) => { readonly title: string; readonly workspaceRoot: string } | null;
+  readonly getWorkspaceLabel: (worktreePath: string) => string;
+  readonly getStatus: (thread: TThread) => ThreadListStatus;
+  /** The latest activity represented by this row. */
+  readonly getActivityTimestamp?: (thread: TThread) => number;
+}): readonly SidebarThreadGroup<TThread>[] {
+  if (input.grouping === "none") {
+    return [{ key: "all", label: m(msg("All sessions")), threads: input.threads }];
+  }
+
+  const groups = new Map<
+    string,
+    {
+      label: string;
+      threads: TThread[];
+      worktreeBranches: Set<string>;
+      latestActivityTimestamp: number;
+    }
+  >();
+  for (const thread of input.threads) {
+    const project = input.getProject(thread);
+    const projectKey = `${thread.environmentId}\u0000${thread.projectId}`;
+    const worktreePath = thread.worktreePath?.trim() || null;
+    const status = input.getStatus(thread);
+    const group = (() => {
+      switch (input.grouping) {
+        case "workspace": {
+          const workspacePath = worktreePath ?? project?.workspaceRoot ?? null;
+          const workspaceLabel = workspacePath
+            ? input.getWorkspaceLabel(workspacePath)
+            : "Unknown workspace";
+          return {
+            key: `workspace:${projectKey}\u0000${workspacePath ?? "unknown"}`,
+            label: worktreePath
+              ? workspaceLabel
+              : m(msg`Current checkout · ${{ title: project?.title ?? workspaceLabel }}`),
+            worktreeBranch: worktreePath ? displayWorktreeBranch(thread.branch) : null,
+          };
+        }
+        case "project":
+          return {
+            key: `project:${projectKey}`,
+            label: project?.title ?? m(msg("Unknown project")),
+            worktreeBranch: null,
+          };
+        case "branch":
+          return {
+            key: `branch:${projectKey}\u0000${thread.branch ?? "none"}`,
+            label: thread.branch ?? m(msg("No branch")),
+            worktreeBranch: null,
+          };
+        case "status":
+          return {
+            key: `status:${status}`,
+            label: SIDEBAR_THREAD_STATUS_GROUP_LABELS[status],
+            worktreeBranch: null,
+          };
+      }
+    })();
+    const activityTimestamp = input.getActivityTimestamp?.(thread) ?? 0;
+    const safeActivityTimestamp = Number.isFinite(activityTimestamp) ? activityTimestamp : 0;
+    const existing = groups.get(group.key);
+    if (existing) {
+      existing.threads.push(thread);
+      if (group.worktreeBranch) existing.worktreeBranches.add(group.worktreeBranch);
+      existing.latestActivityTimestamp = Math.max(
+        existing.latestActivityTimestamp,
+        safeActivityTimestamp,
+      );
+    } else {
+      groups.set(group.key, {
+        label: group.label,
+        threads: [thread],
+        worktreeBranches: new Set(group.worktreeBranch ? [group.worktreeBranch] : []),
+        latestActivityTimestamp: safeActivityTimestamp,
+      });
+    }
+  }
+
+  const result = [...groups.entries()].map(([key, group]) => ({
+    key,
+    label: group.worktreeBranches.size === 1 ? [...group.worktreeBranches][0]! : group.label,
+    threads: group.threads,
+    latestActivityTimestamp: group.latestActivityTimestamp,
+  }));
+  const ordered =
+    input.groupOrder === "name"
+      ? result.toSorted((left, right) => left.label.localeCompare(right.label))
+      : result.toSorted(
+          (left, right) => right.latestActivityTimestamp - left.latestActivityTimestamp,
+        );
+  return ordered.map(({ latestActivityTimestamp: _, ...group }) => group);
+}
+
+function firstValidTimestampMs(...candidates: ReadonlyArray<string | null | undefined>): number {
+  for (const candidate of candidates) {
+    if (candidate == null) continue;
+    const parsed = Date.parse(candidate);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return 0;
+}
+
+export function sidebarThreadActivityTimestamp(
+  thread: Pick<SidebarThreadSummary, "latestUserMessageAt" | "updatedAt" | "createdAt">,
+): number {
+  return firstValidTimestampMs(thread.latestUserMessageAt, thread.updatedAt, thread.createdAt);
+}
 
 export { pinOrderKeyBetween };
 export { sortPinnedThreadsByOrderKey as sortPinnedThreadsForSidebar } from "@t3tools/client-runtime/state/thread-sort";

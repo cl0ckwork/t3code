@@ -97,6 +97,25 @@ export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at
 export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
 const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
 
+/**
+ * The sidebar can arrange each session under one deterministic context. This
+ * is deliberately a single-valued grouping rather than generic tags: every
+ * thread must have exactly one home in the list.
+ */
+export const SidebarThreadGrouping = Schema.Literals([
+  "none",
+  "workspace",
+  "project",
+  "branch",
+  "status",
+]);
+export type SidebarThreadGrouping = typeof SidebarThreadGrouping.Type;
+const DEFAULT_SIDEBAR_THREAD_GROUPING: SidebarThreadGrouping = "none";
+
+export const SidebarThreadGroupOrder = Schema.Literals(["recent_activity", "name"]);
+export type SidebarThreadGroupOrder = typeof SidebarThreadGroupOrder.Type;
+const DEFAULT_SIDEBAR_THREAD_GROUP_ORDER: SidebarThreadGroupOrder = "recent_activity";
+
 export const SidebarProjectGroupingMode = Schema.Literals([
   "repository",
   "repository_path",
@@ -604,6 +623,12 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   sidebarThreadSortOrder: SidebarThreadSortOrder.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_THREAD_SORT_ORDER)),
+  ),
+  sidebarThreadGrouping: SidebarThreadGrouping.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_THREAD_GROUPING)),
+  ),
+  sidebarThreadGroupOrder: SidebarThreadGroupOrder.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_THREAD_GROUP_ORDER)),
   ),
   timestampFormat: TimestampFormat.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
@@ -1474,8 +1499,9 @@ export const ServerSettings = Schema.Struct({
   /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** New T3 Connect device keys wait for approval from someone already trusted here. */
+  // Fork: on by default; upstream lets a cloud login alone reach this machine.
   requireConnectDeviceApproval: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
+    Schema.withDecodingDefault(Effect.succeed(true)),
   ),
 
   enableAgentBrowserAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -2510,6 +2536,8 @@ export const ClientSettingsPatch = Schema.Struct({
   ),
   sidebarProjectSortOrder: Schema.optionalKey(SidebarProjectSortOrder),
   sidebarThreadSortOrder: Schema.optionalKey(SidebarThreadSortOrder),
+  sidebarThreadGrouping: Schema.optionalKey(SidebarThreadGrouping),
+  sidebarThreadGroupOrder: Schema.optionalKey(SidebarThreadGroupOrder),
   timestampFormat: Schema.optionalKey(TimestampFormat),
   voiceMicrophone: Schema.optionalKey(Schema.String),
   voiceMicrophones: Schema.optionalKey(Schema.Array(VoiceMicrophoneEntry)),

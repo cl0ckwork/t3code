@@ -434,7 +434,7 @@ const measureDiffPatchRefetchesOnUnchangedPreview = Effect.fn(
   const { runtime, registry } = yield* makeRpcRuntime(client);
   const review = createReviewEnvironmentAtoms(runtime);
   const previewInput = {
-    cwd: "/workspace/wire-efficiency",
+    threadId: v2ThreadId,
     sourceKind: "working-tree",
     metadataOnly: true,
   } as const;
@@ -444,7 +444,7 @@ const measureDiffPatchRefetchesOnUnchangedPreview = Effect.fn(
       environmentId: ENV_ID,
       input: {
         request: {
-          cwd: "/workspace/wire-efficiency",
+          threadId: v2ThreadId,
           sourceKind: "working-tree",
           file: { sourceKind: "working-tree", path, previousPath: null },
         },

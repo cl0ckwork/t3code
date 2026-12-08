@@ -1,5 +1,5 @@
 import {
-  type ReviewDiffPreviewInput,
+  type ReviewDiffPreviewRequest,
   type ReviewDiffPreviewResult,
   type ReviewDiffPreviewSource,
   VcsUnsupportedOperationError,
@@ -20,7 +20,7 @@ import {
 } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 
-type ReviewFile = NonNullable<ReviewDiffPreviewInput["file"]>;
+type ReviewFile = NonNullable<ReviewDiffPreviewRequest["file"]>;
 
 interface PatchCheckState {
   /** The newest preview this patch is known to match, or to have been read after. */
@@ -77,7 +77,7 @@ export function createReviewEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
   options: {
     readonly onDiffPreviewAnswer?: QueryAnswerHandler<
-      ReviewDiffPreviewInput,
+      ReviewDiffPreviewRequest,
       ReviewDiffPreviewResult
     >;
   } = {},
@@ -93,7 +93,7 @@ export function createReviewEnvironmentAtoms<R, E>(
     tag: WS_METHODS.reviewGetDiffPreview,
     staleTimeMs: 5_000,
     execute: Effect.fn("review.diffPreview")(function* (
-      input: ReviewDiffPreviewInput,
+      input: ReviewDiffPreviewRequest,
       emit: (value: ReviewDiffPreviewResult) => Effect.Effect<void>,
       previous: Option.Option<ReviewDiffPreviewResult>,
     ) {
@@ -210,10 +210,10 @@ export function createReviewEnvironmentAtoms<R, E>(
           ? undefined
           : previewRevision({ environmentId, input: input.preview }, input.request.file, patch),
       execute: (input: {
-        request: ReviewDiffPreviewInput & { file: ReviewFile };
+        request: ReviewDiffPreviewRequest & { file: ReviewFile };
         cacheKey: string;
         /** The preview this patch belongs to; its revisions refresh the patch. */
-        preview?: ReviewDiffPreviewInput;
+        preview?: ReviewDiffPreviewRequest;
       }) =>
         request(WS_METHODS.reviewGetDiffPreview, {
           ...input.request,
@@ -245,7 +245,7 @@ export function createReviewEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) =>
           JSON.stringify([
             environmentId,
-            input.cwd,
+            input.threadId,
             input.sourceKind,
             input.baseRef,
             input.headRef,

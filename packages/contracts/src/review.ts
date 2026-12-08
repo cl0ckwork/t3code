@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { GitRefName, NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { GitRefName, NonBlankString, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { GitCommandError } from "./git.ts";
 import { VcsError } from "./vcs.ts";
 
@@ -17,6 +17,48 @@ export const ReviewDiffChangeType = Schema.Literals([
 ]);
 export type ReviewDiffChangeType = typeof ReviewDiffChangeType.Type;
 
+export const ReviewDiffPreviewSourceKind = Schema.Literals([
+  "working-tree",
+  "branch-range",
+  "commit",
+]);
+export type ReviewDiffPreviewSourceKind = typeof ReviewDiffPreviewSourceKind.Type;
+
+/**
+ * Client request for a live diff. The server resolves the workspace from the
+ * persisted thread instead of trusting a client-supplied filesystem path.
+ */
+export const ReviewDiffPreviewFile = Schema.Struct({
+  path: Schema.NonEmptyString,
+  previousPath: Schema.NullOr(Schema.NonEmptyString),
+  sourceKind: ReviewDiffPreviewSourceKind,
+  // The preview's change type; the server still confirms a tracked path before relying on it.
+  changeType: Schema.optionalKey(ReviewDiffChangeType),
+});
+export type ReviewDiffPreviewFile = typeof ReviewDiffPreviewFile.Type;
+
+export const ReviewDiffPreviewRequest = Schema.Struct({
+  threadId: ThreadId,
+  /**
+   * One of the thread's repositories, for a project that covers several. The server accepts it
+   * only inside the thread's workspace, its project's folders, or its task folder.
+   */
+  repositoryCwd: Schema.optionalKey(NonBlankString),
+  baseRef: Schema.optional(TrimmedNonEmptyString),
+  mergeBase: Schema.optionalKey(ReviewMergeBase),
+  commitSha: Schema.optional(TrimmedNonEmptyString),
+  ignoreWhitespace: Schema.optionalKey(Schema.Boolean),
+  sourceKind: Schema.optionalKey(Schema.Literals(["working-tree", "branch-range"])),
+  trackedOnly: Schema.optionalKey(Schema.Boolean),
+  completionToken: Schema.optionalKey(Schema.String),
+  completionDelta: Schema.optionalKey(Schema.Boolean),
+  includeFileFingerprints: Schema.optionalKey(Schema.Boolean),
+  metadataOnly: Schema.optionalKey(Schema.Boolean),
+  file: Schema.optionalKey(ReviewDiffPreviewFile),
+});
+export type ReviewDiffPreviewRequest = typeof ReviewDiffPreviewRequest.Type;
+
+/** VCS-internal input after the server has resolved the thread workspace. */
 export const ReviewDiffPreviewInput = Schema.Struct({
   cwd: NonBlankString,
   baseRef: Schema.optional(GitRefName),
@@ -33,18 +75,19 @@ export const ReviewDiffPreviewInput = Schema.Struct({
   /** Attach per-file content fingerprints so patch caches survive unchanged refreshes. */
   includeFileFingerprints: Schema.optionalKey(Schema.Boolean),
   metadataOnly: Schema.optionalKey(Schema.Boolean),
-  file: Schema.optionalKey(
-    Schema.Struct({
-      path: Schema.NonEmptyString,
-      previousPath: Schema.NullOr(Schema.NonEmptyString),
-      sourceKind: Schema.Literals(["working-tree", "branch-range", "commit"]),
-      // The preview's change type; the server still confirms a tracked path before relying on it.
-      changeType: Schema.optionalKey(ReviewDiffChangeType),
-    }),
-  ),
+  file: Schema.optionalKey(ReviewDiffPreviewFile),
 });
 export type ReviewDiffPreviewInput = typeof ReviewDiffPreviewInput.Type;
 
+/** Client request for the thread workspace's branch commits. */
+export const ReviewBranchCommitsRequest = Schema.Struct({
+  threadId: ThreadId,
+  repositoryCwd: Schema.optionalKey(NonBlankString),
+  baseRef: Schema.optional(TrimmedNonEmptyString),
+});
+export type ReviewBranchCommitsRequest = typeof ReviewBranchCommitsRequest.Type;
+
+/** VCS-internal input after the server has resolved the thread workspace. */
 export const ReviewBranchCommitsInput = Schema.Struct({
   cwd: NonBlankString,
   baseRef: Schema.optional(GitRefName),
@@ -62,13 +105,6 @@ export const ReviewBranchCommitsResult = Schema.Struct({
   truncated: Schema.Boolean,
 });
 export type ReviewBranchCommitsResult = typeof ReviewBranchCommitsResult.Type;
-
-export const ReviewDiffPreviewSourceKind = Schema.Literals([
-  "working-tree",
-  "branch-range",
-  "commit",
-]);
-export type ReviewDiffPreviewSourceKind = typeof ReviewDiffPreviewSourceKind.Type;
 
 export const ReviewDiffFileStat = Schema.Struct({
   path: Schema.String,
@@ -99,6 +135,20 @@ export const ReviewDiffPreviewSource = Schema.Struct({
 });
 export type ReviewDiffPreviewSource = typeof ReviewDiffPreviewSource.Type;
 
+/** Client request to expand a file in a live diff. */
+export const ReviewDiffFileContentsRequest = Schema.Struct({
+  threadId: ThreadId,
+  repositoryCwd: Schema.optionalKey(NonBlankString),
+  sourceKind: ReviewDiffPreviewSourceKind,
+  changeType: ReviewDiffChangeType,
+  baseRef: Schema.NullOr(TrimmedNonEmptyString),
+  headRef: Schema.NullOr(TrimmedNonEmptyString),
+  oldPath: TrimmedNonEmptyString,
+  newPath: TrimmedNonEmptyString,
+});
+export type ReviewDiffFileContentsRequest = typeof ReviewDiffFileContentsRequest.Type;
+
+/** VCS-internal input after the server has resolved the thread workspace. */
 export const ReviewDiffFileContentsInput = Schema.Struct({
   cwd: NonBlankString,
   sourceKind: ReviewDiffPreviewSourceKind,
@@ -126,5 +176,28 @@ export const ReviewDiffPreviewResult = Schema.Struct({
 });
 export type ReviewDiffPreviewResult = typeof ReviewDiffPreviewResult.Type;
 
-export const ReviewDiffPreviewError = Schema.Union([VcsError, GitCommandError]);
+export class ReviewWorkspaceUnavailableError extends Schema.TaggedError<ReviewWorkspaceUnavailableError>()(
+  "ReviewWorkspaceUnavailableError",
+  {
+    threadId: ThreadId,
+    reason: Schema.Literals(["not-found", "unavailable", "outside-workspace"]),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "not-found":
+        return `Cannot load a diff because thread '${this.threadId}' no longer exists.`;
+      case "outside-workspace":
+        return `Cannot load a diff outside the repositories of thread '${this.threadId}'.`;
+      default:
+        return `Cannot resolve the workspace for thread '${this.threadId}'.`;
+    }
+  }
+}
+
+export const ReviewDiffPreviewError = Schema.Union([
+  VcsError,
+  GitCommandError,
+  ReviewWorkspaceUnavailableError,
+]);
 export type ReviewDiffPreviewError = typeof ReviewDiffPreviewError.Type;

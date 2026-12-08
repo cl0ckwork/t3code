@@ -1,0 +1,191 @@
+import type { AnnotationSide, TokenEventBase } from "@pierre/diffs";
+import type { EnvironmentId, ProjectSymbolMatch, ProjectSymbolMatchKind } from "@t3tools/contracts";
+import { plural, part, useGT } from "gt-react";
+import { useState } from "react";
+
+import { useFilesystemReadAccess } from "~/state/filesystem";
+import { projectSymbolSearch } from "~/state/projects";
+import { useEnvironmentQuery } from "~/state/query";
+import { Popover, PopoverPopup } from "../ui/popover";
+import { Spinner } from "../ui/spinner";
+import { rankSymbolMatches, symbolFromToken } from "./symbolPeek.logic";
+
+export interface SymbolPeekTarget {
+  readonly environmentId: EnvironmentId;
+  /** The folder diff paths are relative to; matches come back relative to it too. */
+  readonly cwd: string;
+  /** The commit each side of the diff shows; a side without one searches the checkout. */
+  readonly revisions?: { readonly additions?: string; readonly deletions?: string };
+  readonly diffPaths: ReadonlySet<string>;
+  readonly onOpenMatch: (match: ProjectSymbolMatch, inDiff: boolean) => void;
+}
+
+interface PeekRequest {
+  readonly symbol: string;
+  readonly anchor: HTMLElement;
+  readonly fromPath: string;
+  readonly revision: string | undefined;
+}
+
+type TokenClickContext =
+  | { readonly type: "diff"; readonly item: { readonly fileDiff: { readonly name: string } } }
+  | { readonly type: "file"; readonly item: { readonly file: { readonly name: string } } };
+
+const SHOWN_MATCHES_PER_KIND = 40;
+
+/** Cmd/Ctrl-click on an identifier in a diff opens a peek of where it is defined and used. */
+export function useSymbolPeek(target: SymbolPeekTarget | null) {
+  const [request, setRequest] = useState<PeekRequest | null>(null);
+  const onTokenClick =
+    target === null
+      ? undefined
+      : (
+          props: TokenEventBase & { readonly side?: AnnotationSide },
+          event: MouseEvent,
+          context: TokenClickContext,
+        ) => {
+          if (!(event.metaKey || event.ctrlKey)) return;
+          const symbol = symbolFromToken(props.tokenText);
+          if (symbol === null) return;
+          event.preventDefault();
+          event.stopPropagation();
+          setRequest({
+            symbol,
+            anchor: props.tokenElement,
+            fromPath: context.type === "diff" ? context.item.fileDiff.name : context.item.file.name,
+            revision: target.revisions?.[props.side ?? "additions"],
+          });
+        };
+  const peek =
+    target !== null && request !== null ? (
+      <SymbolPeekPopover
+        key={`${request.symbol}\0${request.fromPath}\0${request.revision ?? ""}`}
+        target={target}
+        request={request}
+        onClose={() => setRequest(null)}
+      />
+    ) : null;
+  return { onTokenClick, peek };
+}
+
+function SymbolPeekPopover({
+  target,
+  request,
+  onClose,
+}: {
+  readonly target: SymbolPeekTarget;
+  readonly request: PeekRequest;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const access = useFilesystemReadAccess(target.environmentId);
+  const result = useEnvironmentQuery(
+    access.canReadFiles
+      ? projectSymbolSearch({
+          environmentId: target.environmentId,
+          input: {
+            cwd: target.cwd,
+            symbol: request.symbol,
+            nearPath: request.fromPath,
+            ...(request.revision === undefined ? {} : { revision: request.revision }),
+          },
+        })
+      : null,
+  );
+  const ranked =
+    result.data === null
+      ? []
+      : rankSymbolMatches(result.data.matches, target.diffPaths, request.fromPath);
+  const byKind = (kind: ProjectSymbolMatchKind) => ranked.filter((match) => match.kind === kind);
+  const groups = [
+    { kind: "definition" as const, title: gt`Definitions`, matches: byKind("definition") },
+    { kind: "reference" as const, title: gt`Usages`, matches: byKind("reference") },
+    { kind: "import" as const, title: gt`Imports`, matches: byKind("import") },
+    { kind: "mention" as const, title: gt`Mentions in text`, matches: byKind("mention") },
+  ].filter((group) => group.matches.length > 0);
+  const searchedCheckoutInstead =
+    request.revision !== undefined && result.data?.snapshot === "checkout";
+
+  return (
+    <Popover
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <PopoverPopup
+        anchor={request.anchor}
+        side="bottom"
+        align="start"
+        width="lg"
+        padding="compact"
+        className="w-[min(36rem,calc(100vw-2rem))]"
+      >
+        <div className="flex min-w-0 flex-col gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <code className="truncate font-mono font-medium text-foreground">{request.symbol}</code>
+            {result.data !== null ? (
+              <span className="shrink-0 text-muted-foreground">
+                {gt`${plural(
+                  { count: result.data.matches.length },
+                  {
+                    one: part`${{ count: result.data.matches.length }} match`,
+                    other: part`${{ count: result.data.matches.length }} matches`,
+                  },
+                )}`}
+              </span>
+            ) : null}
+            {result.isPending ? <Spinner className="size-3" /> : null}
+          </div>
+          {!access.canReadFiles && !access.isPending ? (
+            <p className="text-muted-foreground">{gt`You need file access on this environment to look up symbols.`}</p>
+          ) : null}
+          {result.error !== null ? <p className="text-destructive">{result.error}</p> : null}
+          {searchedCheckoutInstead ? (
+            <p className="text-muted-foreground">
+              {gt`This commit is not available, so the results come from the local checkout.`}
+            </p>
+          ) : null}
+          {result.data !== null && result.data.matches.length === 0 ? (
+            <p className="text-muted-foreground">{gt`No matches found.`}</p>
+          ) : null}
+          <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+            {groups.map((group) => (
+              <section key={group.kind} className="flex flex-col">
+                <h3 className="px-1 pb-0.5 font-medium text-muted-foreground">{group.title}</h3>
+                {group.matches.slice(0, SHOWN_MATCHES_PER_KIND).map((match) => {
+                  const inDiff = target.diffPaths.has(match.path);
+                  return (
+                    <button
+                      key={`${match.path}:${match.lineNumber}`}
+                      type="button"
+                      className="flex min-w-0 flex-col items-start rounded-md px-1 py-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                      onClick={() => {
+                        target.onOpenMatch(match, inDiff);
+                        onClose();
+                      }}
+                    >
+                      <span className="flex w-full min-w-0 items-center gap-1.5 text-muted-foreground">
+                        <span className="truncate">
+                          {match.path}:{match.lineNumber}
+                        </span>
+                        {inDiff ? (
+                          <span className="shrink-0 rounded-sm bg-muted px-1 text-2xs text-foreground">
+                            {gt({ context: "file is part of the diff being reviewed" })`In diff`}
+                          </span>
+                        ) : null}
+                      </span>
+                      <code className="w-full truncate font-mono text-foreground/90">
+                        {match.lineContent.trim()}
+                      </code>
+                    </button>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
+        </div>
+      </PopoverPopup>
+    </Popover>
+  );
+}

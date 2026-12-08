@@ -26,6 +26,13 @@ export const projectContentSearch = createEnvironmentRpcQueryAtomFamily(connecti
   idleTtlMs: 60_000,
 });
 
+export const projectSymbolSearch = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:projects:find-symbol",
+  tag: WS_METHODS.projectsFindSymbol,
+  staleTimeMs: 15_000,
+  idleTtlMs: 120_000,
+});
+
 export const defaultProjectFallbackReadyAtom = Atom.family((projectKey: string | null) =>
   Atom.make((get) => {
     const remembered = projectKey === null ? null : parseScopedProjectKey(projectKey);

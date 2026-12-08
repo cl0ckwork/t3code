@@ -99,6 +99,7 @@ import {
   ProjectListEntriesError,
   ProjectReadFileError,
   ProjectSearchContentsError,
+  PROJECT_FIND_SYMBOL_LIMIT,
   ProjectSearchEntriesError,
   ProjectWriteFileError,
   ProjectMutationError,
@@ -3983,6 +3984,19 @@ export const layerWsRpc = (
                   cwd: input.cwd,
                   queryLength: input.query.length,
                   limit: input.limit,
+                  ...projectEntriesFailureContext(cause),
+                  cause,
+                }),
+            ),
+          ),
+        [WS_METHODS.projectsFindSymbol]: (input) =>
+          workspaceEntries.findSymbol(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProjectSearchContentsError({
+                  cwd: input.cwd,
+                  queryLength: input.symbol.length,
+                  limit: PROJECT_FIND_SYMBOL_LIMIT,
                   ...projectEntriesFailureContext(cause),
                   cause,
                 }),

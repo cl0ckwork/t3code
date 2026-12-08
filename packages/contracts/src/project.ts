@@ -334,6 +334,48 @@ export const ProjectSearchContentsResult = Schema.Struct({
 });
 export type ProjectSearchContentsResult = typeof ProjectSearchContentsResult.Type;
 
+const PROJECT_FIND_SYMBOL_MAX_LENGTH = 128;
+export const PROJECT_FIND_SYMBOL_LIMIT = 300;
+
+// An identifier only: the server greps for it as a whole word at a commit or in the checkout.
+export const ProjectFindSymbolInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+  symbol: Schema.String.check(
+    Schema.isPattern(/^[\p{L}_$][\p{L}\p{N}_$]*$/u),
+    Schema.isMaxLength(PROJECT_FIND_SYMBOL_MAX_LENGTH),
+  ),
+  // A full commit hash. Without it, or when the commit cannot be fetched, the checkout is searched.
+  revision: Schema.optional(
+    Schema.String.check(Schema.isPattern(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)),
+  ),
+  // The repository-relative file the name was clicked in; its folder is searched first.
+  nearPath: Schema.optional(Schema.String.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH))),
+});
+export type ProjectFindSymbolInput = typeof ProjectFindSymbolInput.Type;
+
+export const ProjectSymbolMatchKind = Schema.Literals([
+  "definition",
+  "reference",
+  "import",
+  "mention",
+]);
+export type ProjectSymbolMatchKind = typeof ProjectSymbolMatchKind.Type;
+
+export const ProjectSymbolMatch = Schema.Struct({
+  path: Schema.NonEmptyString,
+  lineNumber: PositiveInt,
+  lineContent: Schema.String,
+  kind: ProjectSymbolMatchKind,
+});
+export type ProjectSymbolMatch = typeof ProjectSymbolMatch.Type;
+
+export const ProjectFindSymbolResult = Schema.Struct({
+  snapshot: Schema.Literals(["revision", "checkout"]),
+  matches: Schema.Array(ProjectSymbolMatch),
+  truncated: Schema.Boolean,
+});
+export type ProjectFindSymbolResult = typeof ProjectFindSymbolResult.Type;
+
 export const ProjectListEntriesInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   directoryPath: Schema.optional(Schema.String),

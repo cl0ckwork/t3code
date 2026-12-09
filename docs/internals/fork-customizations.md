@@ -331,6 +331,12 @@ The Diff panel's comparison-target picker grows to fit its refs (up to 40rem) in
 18rem, and every truncated ref, including the trigger, shows its full name in a tooltip. Drop this
 if upstream stops truncating long branch names there.
 
+## `.unit.*` files count as tests
+
+[`changedFileKind.ts`](../../packages/shared/src/changedFileKind.ts) adds `unit` to upstream's
+`.test.` / `.spec.` name rule, so the "Hide test files" filter (web and mobile) and the diff's
+tests count include `foo.unit.ts`. Drop this if upstream adds the same suffix.
+
 ## Triage asks before it loads a remote playbook
 
 Upstream's triage playbook (step 3 of [`triagePrompt.ts`](../../apps/server/src/triage/triagePrompt.ts)

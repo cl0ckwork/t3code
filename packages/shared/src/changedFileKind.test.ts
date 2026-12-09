@@ -14,6 +14,8 @@ describe("classifyChangedFile", () => {
     ["pnpm-lock.yaml", "generated"],
     ["convex/_generated/api.d.ts", "generated"],
     ["src/agent.eval.ts", "tests"],
+    ["src/parser.unit.ts", "tests"],
+    ["src/unit.ts", "code"],
     ["__mocks__/Button.stories.tsx", "mocks"],
     ["README.md", "docs"],
   ] as const)("%s is %s", (path, kind) => {

@@ -369,13 +369,15 @@ T3 runs Antigravity from a private profile (`--gemini-dir`), so plugins installe
 MCP servers were missing from T3 threads ([#28116](https://github.com/pingdotgg/t3code/issues/28116)).
 The fork carries upstream PR [#39082](https://github.com/pingdotgg/t3code/pull/39082) unchanged:
 each enabled global plugin is linked into the profile, and a plugin turned off in `~/.gemini`
-stays out. Top-level `~/.gemini/config/mcp_config.json` is still not linked; upstream closed that
-as a feature request ([#42608](https://github.com/pingdotgg/t3code/issues/42608)).
+stays out. Upstream links top-level `~/.gemini/config/mcp_config.json` into the profile itself.
 
-Plugin MCP servers still lose the startup race in
-[#40284](https://github.com/pingdotgg/t3code/issues/40284): `agy` waits only for the session's own
-servers, so a new `agy` process often answers its first prompt without plugin tools. Later turns
-in the same process have them.
+Upstream [#51392](https://github.com/pingdotgg/t3code/pull/51392) and
+[#51783](https://github.com/pingdotgg/t3code/pull/51783) make the first prompt wait for the MCP
+servers of each plugin `agy` loads from the profile's `config/plugins`. The fork links global
+plugins there, so linked plugins get that wait too, which closes the startup race in
+[#40284](https://github.com/pingdotgg/t3code/issues/40284). Upstream
+[#51840](https://github.com/pingdotgg/t3code/pull/51840) skips manifest-disabled plugins in the
+skill picker; the backport's reader already applies the same rule to global plugins.
 
 When #39082 merges, take upstream's version and delete this section. If it closes unmerged, keep
 the code and say so here.

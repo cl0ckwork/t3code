@@ -5,9 +5,11 @@ import {
   type LinkedPrompt,
   type NewThreadLink,
   parseNewThreadLink as parseNewThreadLinkWith,
+  parsePullRequestLink as parsePullRequestLinkWith,
   parseThreadLinkPrompt as parseThreadLinkPromptWith,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
   type PromptLinkError,
+  type PromptLinkPullRequest,
   type PromptLinkResult,
   type PromptLinkSourceControl,
 } from "./promptLinks.ts";
@@ -53,6 +55,17 @@ export function parseNewThreadLink(
   options?: PromptLinkFormatOptions,
 ): PromptLinkResult<NewThreadLink> {
   return parseNewThreadLinkWith(search, sourceControl, (error) =>
+    promptLinkErrorMessage(error, resolve, options),
+  );
+}
+
+export function parsePullRequestLink(
+  search: string,
+  sourceControl: PromptLinkSourceControl,
+  resolve: M = mFallback,
+  options?: PromptLinkFormatOptions,
+): PromptLinkResult<PromptLinkPullRequest> {
+  return parsePullRequestLinkWith(search, sourceControl, (error) =>
     promptLinkErrorMessage(error, resolve, options),
   );
 }

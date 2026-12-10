@@ -1,7 +1,8 @@
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
 import {
   formatPullRequestShare,
-  pullRequestT3Link,
+  pullRequestT3ReviewLink,
+  pullRequestT3WorktreeLink,
 } from "@t3tools/client-runtime/pull-request-share-links";
 import {
   type SourceControlDefinition,
@@ -49,7 +50,8 @@ export async function copyPullRequestShareLinks(source: PullRequestShareSource):
     links: [
       { label: host === UNKNOWN_SOURCE_CONTROL_CLIENT ? source.url : host.label, url: source.url },
       ...(source.linearUrl === null ? [] : [{ label: m(msg("Linear")), url: source.linearUrl }]),
-      { label: "T3 Code", url: pullRequestT3Link(source.url) },
+      { label: m(msg("T3 review")), url: pullRequestT3ReviewLink(source.url) },
+      { label: m(msg("T3 worktree")), url: pullRequestT3WorktreeLink(source.url) },
     ],
   });
   try {

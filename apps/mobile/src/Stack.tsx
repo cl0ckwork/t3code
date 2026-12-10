@@ -34,6 +34,7 @@ import {
   PullRequestFileRouteScreen,
 } from "./features/pull-requests/PullRequestRouteScreen";
 import { PullRequestFilesSheet } from "./features/pull-requests/PullRequestFiles";
+import { PullRequestLinkScreen } from "./features/pull-requests/PullRequestLinkScreen";
 import { PullRequestReviewSheet } from "./features/pull-requests/PullRequestReviewSheet";
 import { PullRequestReviewersScreen } from "./features/pull-requests/PullRequestReviewersScreen";
 import { PullRequestLabelsScreen } from "./features/pull-requests/PullRequestLabelsScreen";
@@ -604,6 +605,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
         path: "pull-requests/:environmentId/:projectId/:repository/:number",
         parse: { number: Number },
       },
+      options: pageRoute({ duoMinimize: "never" }),
+    }),
+    PullRequestLink: createNativeStackScreen({
+      screen: PullRequestLinkScreen,
+      linking: "pull-requests",
       options: pageRoute({ duoMinimize: "never" }),
     }),
     PullRequestGuideStop: createNativeStackScreen({

@@ -5,6 +5,8 @@ import {
   buildNewThreadLink,
   parseNewThreadLink,
   parseThreadLinkPrompt,
+  buildPullRequestLink,
+  parsePullRequestLink,
   promptLinkAppPath,
   promptLinkDeepLink,
   promptLinkRepositoryName,
@@ -164,6 +166,45 @@ describe("link round trips", () => {
     expect(promptLinkAppPath("https://app.t3.codes/settings/general")).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
     expect(promptLinkAppPath("t3code://app/index.html")).toBeNull();
+  });
+
+  it("round-trips a pull request link through the app and deep link forms", () => {
+    const link = buildPullRequestLink("https://github.com/pingdotgg/t3code/pull/42");
+    expect(link).toBe(
+      "https://app.t3.codes/pull-requests?pr=https%3A%2F%2Fgithub.com%2Fpingdotgg%2Ft3code%2Fpull%2F42",
+    );
+    const path = promptLinkAppPath(link);
+    expect(path).toBe(new URL(link).pathname + new URL(link).search);
+    const deepLink = promptLinkDeepLink(path!);
+    expect(deepLink).toBe(`t3code://pull-requests${new URL(link).search}`);
+    expect(promptLinkAppPath(deepLink)).toBe(path);
+    // The Pull requests page itself, reloaded without a pull request, is no link.
+    expect(promptLinkAppPath("https://app.t3.codes/pull-requests?state=open")).toBeNull();
+    expect(promptLinkAppPath("t3code://pull-requests")).toBeNull();
+  });
+
+  it("reads the pull request a pull request link names", () => {
+    const sourceControl: PromptLinkSourceControl = {
+      repository: () => null,
+      pullRequest: (url) =>
+        url === "https://github.com/acme/app/pull/7"
+          ? {
+              repository: {
+                host: "github.com",
+                path: "acme/app",
+                url: "https://github.com/acme/app",
+              },
+              number: 7,
+              url,
+            }
+          : null,
+    };
+    expect(parsePullRequestLink("?pr=acme/app/7", sourceControl)).toMatchObject({
+      ok: true,
+      value: { number: 7 },
+    });
+    expect(parsePullRequestLink("?pr=https://evil.test/x", sourceControl).ok).toBe(false);
+    expect(parsePullRequestLink("", sourceControl).ok).toBe(false);
   });
 
   it("maps links in browsers without URL.canParse, such as Safari before 17", () => {

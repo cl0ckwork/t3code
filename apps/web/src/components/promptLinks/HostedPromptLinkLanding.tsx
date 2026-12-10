@@ -1,4 +1,4 @@
-import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
+import { parseNewThreadLink, parsePullRequestLink } from "@t3tools/client-runtime/prompt-links";
 import {
   type LinkedPrompt,
   promptLinkAppPath,
@@ -44,6 +44,26 @@ function summarize(
     description: resolve(msg("It opens as a draft. Nothing runs until you press Send.")),
   };
   const url = new URL(appPath, window.location.origin);
+  if (url.pathname === "/pull-requests") {
+    const pullRequest = parsePullRequestLink(url.search, resolve, { locale });
+    if (!pullRequest.ok) return pullRequest;
+    const { repository, number } = pullRequest.value;
+    return {
+      ok: true,
+      value: {
+        title: resolve(msg("Open this pull request")),
+        description: resolve(
+          msg("It opens for review in T3 Code, on a machine with a project for its repository."),
+        ),
+        prompt: null,
+        details: [
+          resolve(
+            msg`Pull request ${{ pullRequest: `${promptLinkRepositoryName(repository)}#${number}` }}`,
+          ),
+        ],
+      },
+    };
+  }
   if (url.pathname !== "/new") {
     const prompt = parseThreadLinkPrompt(url.search, resolve, { locale });
     if (!prompt.ok) return prompt;

@@ -73,7 +73,7 @@ type LinkedDraftRequest = {
 
 // A cold launch from a link has no projects or threads yet. Matching then would offer to clone a
 // repository the user already has.
-const shellsSettledAtom = Atom.make((get) => {
+export const promptLinkShellsSettledAtom = Atom.make((get) => {
   const workspace = get(workspaceStateAtom);
   return !(
     workspace.isLoadingConnections ||
@@ -117,13 +117,13 @@ export function resolvePendingNewTaskPromptLink(state: NavigationState | undefin
     // A screen pushed above New task (such as Add project) drops the link, so it never lands
     // over the wrong screen.
     screenOnStack: findStackRoute(state, NEW_TASK_ROUTE)?.focused === true,
-    ready: appAtomRegistry.get(shellsSettledAtom),
+    ready: appAtomRegistry.get(promptLinkShellsSettledAtom),
   });
   if (step.pending === null) dropPendingLink();
   else pendingLink = step.pending;
   if (step.resolve !== null) resolveLink(step.resolve);
   else if (step.pending !== null) {
-    stopWaitingForShells ??= appAtomRegistry.subscribe(shellsSettledAtom, (settled) => {
+    stopWaitingForShells ??= appAtomRegistry.subscribe(promptLinkShellsSettledAtom, (settled) => {
       if (settled) resolvePendingNewTaskPromptLink(rootNavigationRef.getRootState());
     });
   }

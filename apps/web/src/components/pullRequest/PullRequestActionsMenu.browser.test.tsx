@@ -1,5 +1,5 @@
 import "~/index.css";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { Cause } from "effect";
 import { expect, it, vi } from "vite-plus/test";
@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   update:
     vi.fn<(input: unknown) => Promise<{ _tag: "Success" } | { _tag: "Failure"; cause: unknown }>>(),
   notify: vi.fn(),
+  writeText: vi.fn<(value: string, ...rest: unknown[]) => Promise<boolean>>(async () => true),
 }));
 vi.mock(
   import("~/state/pullRequests"),
@@ -24,6 +25,10 @@ vi.mock(import("~/state/server"), async () => {
   const { Atom } = await import("effect/reactivity");
   return { primaryServerKeybindingsAtom: Atom.make([]) } as never;
 });
+vi.mock(import("~/hooks/useCopyToClipboard"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  writeTextToClipboard: mocks.writeText,
+}));
 vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => async () => {} }));
 vi.mock(import("./PullRequestThreadLinks"), () => ({ PullRequestThreadLinks: () => null }));
 vi.mock(
@@ -42,6 +47,8 @@ type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"] & { observe
 
 const openDetail: Detail = {
   url: "https://github.com/owner/repo/pull/7",
+  title: "Ban defects",
+  provider: SourceControlProviderKind.make("github"),
   state: "open",
   isDraft: false,
   headBranch: "feature",
@@ -234,6 +241,15 @@ it("offers the Linear issue only when the pull request has one", async () => {
     await expect.element(page.getByRole("menuitem", { name: "Open on Linear" })).toBeVisible();
     await page.getByRole("menuitem", { name: "Copy Linear link" }).click();
     expect(copyReference).toHaveBeenCalledExactlyOnceWith(issueUrl, "Failed to copy Linear link");
+    await screen.getByRole("button", { name: "More pull request actions" }).click();
+    await page.getByRole("menuitem", { name: "Copy all links" }).click();
+    await vi.waitFor(() => expect(mocks.writeText).toHaveBeenCalledOnce());
+    expect(mocks.writeText.mock.calls[0]?.[0]).toBe(
+      "**Ban defects** (#7)\n" +
+        "[GitHub](https://github.com/owner/repo/pull/7) · " +
+        `[Linear](${issueUrl}) · ` +
+        "[T3 Code](https://app.t3.codes/new?pr=https%3A%2F%2Fgithub.com%2Fowner%2Frepo%2Fpull%2F7)",
+    );
   }
   const withoutIssue = setup();
   await using screen = await render(withoutIssue());

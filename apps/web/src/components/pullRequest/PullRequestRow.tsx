@@ -147,6 +147,9 @@ function PullRequestRowImpl({
                 event.stopPropagation();
                 void showPullRequestLinkContextMenu({
                   url: entry.url,
+                  title: entry.title,
+                  number: entry.number,
+                  provider: entry.provider,
                   openLabel: openOnHostLabel(sourceControlClients.get(entry.provider)),
                   position: { x: event.clientX, y: event.clientY },
                   source: contextMenuSourceOf(event),

@@ -780,6 +780,10 @@
       "types": "./src/pullRequestLinearIssue.ts",
       "default": "./src/pullRequestLinearIssue.ts"
     },
+    "./pull-request-share-links": {
+      "types": "./src/pullRequestShareLinks.ts",
+      "default": "./src/pullRequestShareLinks.ts"
+    },
     "./issue-selection": {
       "types": "./src/issueSelection.ts",
       "default": "./src/issueSelection.ts"

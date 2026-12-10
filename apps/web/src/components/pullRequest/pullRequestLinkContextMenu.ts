@@ -1,6 +1,11 @@
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
 import {
+  formatPullRequestShare,
+  pullRequestT3Link,
+} from "@t3tools/client-runtime/pull-request-share-links";
+import {
   type SourceControlDefinition,
+  sourceControlClients,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
 } from "@t3tools/client-runtime/source-control-clients";
 
@@ -14,6 +19,7 @@ import { toastManager } from "../ui/toast";
 
 export type PullRequestLinkContextMenuAction =
   | "copy-link"
+  | "copy-share-links"
   | "open-external"
   | "copy-linear-link"
   | "open-linear";
@@ -26,12 +32,49 @@ export const openOnHostLabel = (
     ? resolve(msg("Open on host"))
     : resolve(msg`Open on ${{ host: host.label }}`);
 
+export interface PullRequestShareSource {
+  readonly url: string;
+  readonly title: string;
+  readonly number: number;
+  readonly provider: string;
+  readonly linearUrl: string | null;
+}
+
+/** Copies the host, Linear, and T3 Code links as one message for chat tools such as Slack. */
+export async function copyPullRequestShareLinks(source: PullRequestShareSource): Promise<void> {
+  const host = sourceControlClients.get(source.provider);
+  const { markdown, html } = formatPullRequestShare({
+    title: source.title,
+    number: source.number,
+    links: [
+      { label: host === UNKNOWN_SOURCE_CONTROL_CLIENT ? source.url : host.label, url: source.url },
+      ...(source.linearUrl === null ? [] : [{ label: m(msg("Linear")), url: source.linearUrl }]),
+      { label: "T3 Code", url: pullRequestT3Link(source.url) },
+    ],
+  });
+  try {
+    await writeTextToClipboard(
+      markdown,
+      {
+        target: "links",
+        unavailableMessage: msg("Clipboard API is unavailable while copying links."),
+        failureMessage: msg("Failed to copy links to the clipboard."),
+      },
+      { "text/html": html },
+    );
+    toastManager.add({ type: "success", title: m(msg("Links copied")) });
+  } catch {
+    toastManager.add({ type: "error", title: m(msg("Could not copy the links")) });
+  }
+}
+
 function pullRequestLinkContextMenuItems(
   openLabel: string,
   linearUrl: string | null,
 ): readonly ContextMenuItem<PullRequestLinkContextMenuAction>[] {
   return [
     { id: "copy-link", label: m(msg("Copy link")), icon: "copy" },
+    { id: "copy-share-links", label: m(msg("Copy all links")), icon: "copy" },
     { id: "open-external", label: openLabel },
     ...(linearUrl === null
       ? []
@@ -49,12 +92,18 @@ function pullRequestLinkContextMenuItems(
 
 export async function showPullRequestLinkContextMenu({
   url,
+  title,
+  number,
+  provider,
   openLabel,
   linearUrl = null,
   position,
   source,
 }: {
   readonly url: string;
+  readonly title: string;
+  readonly number: number;
+  readonly provider: string;
   readonly openLabel: string;
   /** The pull request's Linear issue; its items are left out when there is none. */
   readonly linearUrl?: string | null;
@@ -71,6 +120,10 @@ export async function showPullRequestLinkContextMenu({
       source,
     );
   } catch {
+    return;
+  }
+  if (action === "copy-share-links") {
+    await copyPullRequestShareLinks({ url, title, number, provider, linearUrl });
     return;
   }
   try {

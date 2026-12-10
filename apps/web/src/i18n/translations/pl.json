@@ -1,5 +1,6 @@
 {
   "58340a699c9ec941": "Czat boczny",
+  "80b5e637e4e2b99b": "Komentarze muszą być przypisane do wiersza w diffie.",
   "ee478f4526b4ca8f": "Wątek",
   "e059497cb4d3306a": ["Wątek na ", ["machine"]],
   "921d084f1108785b": "Komputer",
@@ -24906,5 +24907,11 @@
   "ca834f7ebabb9f37": [["label"], ": wykorzystano ", ["used"], "% na ", ["accounts"], " kontach"],
   "39b83a62239554fc": "Zresetuj kierunek pasków limitów użycia do domyślnego",
   "1d28859f957f9a4b": "Wykorzystano",
-  "4817dcff4ca87b3a": ["Do tej pory wykorzystano ", ["elapsed"], "%"]
+  "4817dcff4ca87b3a": ["Do tej pory wykorzystano ", ["elapsed"], "%"],
+  "13e0fc1e38bb34b6": "No active threads match these filters",
+  "ed7aa8090c8a1e1b": "No threads match these filters yet",
+  "3fe9728594a7340c": "Clear filters",
+  "8d47b0931ba49de4": ["Environments: ", ["environments"]],
+  "63a2f95c005ef301": "Show threads on",
+  "a946cdd4f84eaf7f": "Shift-click to choose more than one project"
 }

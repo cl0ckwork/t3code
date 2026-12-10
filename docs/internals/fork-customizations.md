@@ -327,6 +327,16 @@ guess. The pure rules are in
 Pull request list rows do not load comments, so their number menu has no Linear items. Mobile
 does not have them yet. Drop this section if upstream adds Linear links to pull requests.
 
+## Sidebar environment filter
+
+The sidebar header has a machine filter beside upstream's project filter, shown when projects span
+more than one environment. [`resolveSidebarProjectScope`](../../apps/web/src/sidebarProjectGrouping.ts)
+narrows the same `environmentId:projectId` set the project filter builds, so thread rows,
+notifications, and upstream's reveal-widening follow it; a reveal clears both filters. The choice is
+saved per device as `sidebarEnvironmentScopeIds`. The project menu also says that Shift-click picks
+several projects, which upstream supports but does not show. Web and desktop only. Drop this if
+upstream adds an environment filter.
+
 ## Diff comparison picker
 
 The Diff panel's comparison-target picker grows to fit its refs (up to 40rem) instead of a fixed

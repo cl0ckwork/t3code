@@ -1,5 +1,6 @@
 {
   "58340a699c9ec941": "侧聊",
+  "80b5e637e4e2b99b": "评论必须锚定到差异中的某一行。",
   "ee478f4526b4ca8f": "会话",
   "e059497cb4d3306a": [["machine"], " 上的会话"],
   "921d084f1108785b": "机器",
@@ -21700,5 +21701,11 @@
   "ca834f7ebabb9f37": [["label"], "：", ["accounts"], " 个账号共已用 ", ["used"], "%"],
   "39b83a62239554fc": "将用量限制进度条方向重置为默认值",
   "1d28859f957f9a4b": "已用",
-  "4817dcff4ca87b3a": ["此时应已用 ", ["elapsed"], "%"]
+  "4817dcff4ca87b3a": ["此时应已用 ", ["elapsed"], "%"],
+  "13e0fc1e38bb34b6": "No active threads match these filters",
+  "ed7aa8090c8a1e1b": "No threads match these filters yet",
+  "3fe9728594a7340c": "Clear filters",
+  "8d47b0931ba49de4": ["Environments: ", ["environments"]],
+  "63a2f95c005ef301": "Show threads on",
+  "a946cdd4f84eaf7f": "Shift-click to choose more than one project"
 }

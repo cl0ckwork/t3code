@@ -20,6 +20,7 @@ export interface SidebarThreadHeaderProps {
   projectScope: ReactNode;
   /** Optional session-level controls placed after the project scope selector. */
   controls?: ReactNode;
+  environmentScope?: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -39,6 +40,7 @@ export function SidebarThreadHeader({
   hasProjects,
   projectScope,
   controls,
+  environmentScope,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -132,6 +134,7 @@ export function SidebarThreadHeader({
       <div className="flex shrink-0 items-center">
         {hasProjects ? (
           <>
+            {environmentScope}
             {projectScope}
             {controls}
           </>

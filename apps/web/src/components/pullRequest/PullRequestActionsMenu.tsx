@@ -56,6 +56,7 @@ import {
   pullRequestActionMenuHasGroup,
   readableFailure,
 } from "./pullRequestDetail.logic";
+import { copyPullRequestShareLinks } from "./pullRequestLinkContextMenu";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { LinearIcon } from "../Icons";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
@@ -122,6 +123,8 @@ export function PullRequestActionsMenu({
   detail: Pick<
     PullRequestDetail,
     | "url"
+    | "title"
+    | "provider"
     | "state"
     | "isDraft"
     | "headBranch"
@@ -548,6 +551,20 @@ export function PullRequestActionsMenu({
           <MenuShortcut>
             {shortcutLabelForCommand(keybindings, "pullRequest.copyNumber")}
           </MenuShortcut>
+        </MenuItem>
+        <MenuItem
+          onClick={() =>
+            void copyPullRequestShareLinks({
+              url: detail.url,
+              title: detail.title,
+              number: reference.number,
+              provider: detail.provider,
+              linearUrl,
+            })
+          }
+        >
+          <LinkIcon className="size-3.5" />
+          <T>Copy all links</T>
         </MenuItem>
         {linearUrl === null ? null : (
           <>

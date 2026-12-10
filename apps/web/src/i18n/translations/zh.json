@@ -21707,5 +21707,12 @@
   "3fe9728594a7340c": "Clear filters",
   "8d47b0931ba49de4": ["Environments: ", ["environments"]],
   "63a2f95c005ef301": "Show threads on",
-  "a946cdd4f84eaf7f": "Shift-click to choose more than one project"
+  "a946cdd4f84eaf7f": "Shift-click to choose more than one project",
+  "2d41363cddbc4530": "Copy all links",
+  "5b67f4334984f057": "Clipboard API is unavailable while copying links.",
+  "3e993ddfb7bfd7a7": "Failed to copy links to the clipboard.",
+  "79bf9e46b8db2771": "Links copied",
+  "57ad4015ff1ff9d4": "Could not copy the links",
+  "ae2cc80aca52c505": "Copy all links",
+  "5537d4638dd7339f": "Linear"
 }

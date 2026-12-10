@@ -327,6 +327,13 @@ guess. The pure rules are in
 Pull request list rows do not load comments, so their number menu has no Linear items. Mobile
 does not have them yet. Drop this section if upstream adds Linear links to pull requests.
 
+**Copy all links** (both menus, and list rows) copies one message for chat tools such as Slack: a
+bold title over the host, Linear, and T3 Code links, as HTML with a Markdown plain-text fallback
+([`pullRequestShareLinks.ts`](../../packages/client-runtime/src/pullRequestShareLinks.ts)). The T3
+Code link is upstream's `/new?pr=` prompt link, because the Pull requests page selects a pull
+request only by the sender's own project and environment ids; it opens the reader's linked thread
+or offers a worktree on the PR branch, not the review page.
+
 ## Sidebar environment filter
 
 The sidebar header has a machine filter beside upstream's project filter, shown when projects span

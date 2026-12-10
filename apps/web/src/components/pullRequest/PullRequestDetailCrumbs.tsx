@@ -30,6 +30,9 @@ const openNumberContextMenu = (
   event.stopPropagation();
   void showPullRequestLinkContextMenu({
     url: detail.url,
+    title: detail.title,
+    number: detail.number,
+    provider: detail.provider,
     openLabel: openOnHostLabel(sourceControlClients.get(detail.provider)),
     linearUrl,
     position: { x: event.clientX, y: event.clientY },

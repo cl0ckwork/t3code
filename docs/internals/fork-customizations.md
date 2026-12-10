@@ -169,7 +169,7 @@ at a blank line, matching upstream's paragraph rule. Upstream
 so it runs as the next turn; it reads mentions through `planClaudeSkillDispatch`, so a skill token
 inside code still steers. Upstream [#52166](https://github.com/pingdotgg/t3code/pull/52166) and
 [#52395](https://github.com/pingdotgg/t3code/pull/52395) let a `$skill` end at trailing or
-full-width punctuation; the fork's `/skill` chip still needs whitespace after the name.
+full-width punctuation; the fork's `/skill` chip uses the same boundary.
 
 The parsing and inline-token contract is shared in
 [`composerInlineTokens.ts`](../../packages/shared/src/composerInlineTokens.ts) and

@@ -93,6 +93,18 @@ describe("collectComposerInlineTokens", () => {
       },
     ]);
   });
+  it("ends a known slash skill at trailing punctuation, like a $ skill", () => {
+    const options = { knownSlashSkillNames: new Set(["review"]) };
+    expect(collectComposerInlineTokens("run /review, then stop", options)).toEqual([
+      { type: "skill", value: "review", source: "/review", start: 4, end: 11 },
+    ]);
+    expect(collectComposerInlineTokens("请用 /review。", options)).toEqual([
+      { type: "skill", value: "review", source: "/review", start: 3, end: 10 },
+    ]);
+    expect(collectComposerInlineTokens("run /review", options)).toEqual([]);
+    expect(collectComposerInlineTokens("see /reviewer, ok", options)).toEqual([]);
+  });
+
   it("preserves a confirmed pill when only its trailing delimiter is removed", () => {
     const withDelimiter = "[package.json](package.json) ";
     const confirmed = collectComposerInlineTokens(withDelimiter);

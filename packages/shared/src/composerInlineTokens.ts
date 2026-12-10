@@ -176,7 +176,10 @@ export const SKILL_MENTION_PATTERN = new RegExp(
   `${SKILL_MENTION_SOURCE}${SKILL_TRAILING_BOUNDARY}`,
   "gu",
 );
-const SLASH_SKILL_TOKEN_REGEX = /(^|\s)\/([a-zA-Z][a-zA-Z0-9:_-]*)(?=\s)/g;
+const SLASH_SKILL_TOKEN_REGEX = new RegExp(
+  String.raw`(^|\s|${SCRIPT_PUNCTUATION.source})\/([a-zA-Z][a-zA-Z0-9_-]*(?::[a-zA-Z0-9_-]+)*)(?!(?::)?$)${SKILL_TRAILING_BOUNDARY}`,
+  "gu",
+);
 const MENTION_TOKEN_REGEX = /(^|\s)@(?:"((?:\\.|[^"\\])*)"|([^\s@"]+))(?=\s)/g;
 // Bound unmatched-bracket rescans to avoid quadratic work; only basenames survive, and common filesystems cap them at 255.
 const MAX_FILE_LINK_LABEL_LENGTH = 512;

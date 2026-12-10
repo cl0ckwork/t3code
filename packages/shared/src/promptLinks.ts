@@ -231,6 +231,33 @@ export function buildNewThreadLink(input: {
   return url.toString();
 }
 
+const PULL_REQUEST_LINK_PATH = "/pull-requests";
+
+/**
+ * A link that opens a pull request's review in the reader's own T3 Code. It names only the pull
+ * request's URL; each reader's app finds its own project and machine for it.
+ */
+export function buildPullRequestLink(
+  pullRequestUrl: string,
+  origin: string = DEFAULT_HOSTED_APP_URL,
+): string {
+  const url = new URL(PULL_REQUEST_LINK_PATH, origin);
+  url.searchParams.set("pr", pullRequestUrl);
+  return url.toString();
+}
+
+export function parsePullRequestLink(
+  search: string,
+  sourceControl: PromptLinkSourceControl,
+  describe: (error: PromptLinkError) => string = englishPromptLinkError,
+): PromptLinkResult<PromptLinkPullRequest> {
+  const pr = new URLSearchParams(search).get("pr");
+  const pullRequest = pr === null ? null : readPullRequest(pr, sourceControl);
+  return pullRequest === null
+    ? { ok: false, error: describe("unreadable-pull-request") }
+    : { ok: true, value: pullRequest };
+}
+
 const APP_SCHEME = /^t3code(?:-[a-z]+)?:$/;
 const THREAD_PATH = /^\/([^/]+)\/([^/]+)\/?$/;
 
@@ -244,11 +271,25 @@ export function promptLinkAppPath(
     if (url.host === "new" && (url.pathname === "" || url.pathname === "/")) {
       return `/new${url.search}`;
     }
+    if (
+      url.host === "pull-requests" &&
+      (url.pathname === "" || url.pathname === "/") &&
+      url.searchParams.has("pr")
+    ) {
+      return `${PULL_REQUEST_LINK_PATH}${url.search}`;
+    }
     const thread = url.host === "threads" ? THREAD_PATH.exec(url.pathname) : null;
     return thread ? `/${thread[1]}/${thread[2]}${url.search}` : null;
   }
   if (url.origin !== parseUrl(hostedAppUrl)?.origin) return null;
   if (url.pathname === "/new" || url.pathname === "/new/") return `/new${url.search}`;
+  // The web app's own Pull requests page is a link only with a pull request to open.
+  if (
+    (url.pathname === PULL_REQUEST_LINK_PATH || url.pathname === `${PULL_REQUEST_LINK_PATH}/`) &&
+    url.searchParams.has("pr")
+  ) {
+    return `${PULL_REQUEST_LINK_PATH}${url.search}`;
+  }
   // The web app's own thread route is a link only with a prompt, so reloading a tab never asks.
   const thread = url.pathname.startsWith("/threads/")
     ? THREAD_PATH.exec(url.pathname.slice("/threads".length))
@@ -260,6 +301,11 @@ export function promptLinkAppPath(
 
 export function promptLinkDeepLink(appPath: string, scheme = "t3code"): string {
   const url = new URL(appPath, "https://app.invalid");
-  const host = url.pathname === "/new" ? "new" : `threads${url.pathname}`;
+  const host =
+    url.pathname === "/new"
+      ? "new"
+      : url.pathname === PULL_REQUEST_LINK_PATH
+        ? "pull-requests"
+        : `threads${url.pathname}`;
   return `${scheme}://${host}${url.search}`;
 }

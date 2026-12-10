@@ -9,7 +9,7 @@ import {
 } from "../components/pullRequest/pullRequestListPreferences";
 import { SORT_OPTIONS } from "../components/pullRequest/pullRequestListOptions";
 import { type PullRequestsSearch } from "../components/pullRequest/usePullRequestListView";
-import { PullRequestsPage } from "../components/pullRequest/PullRequestsPage";
+import { PullRequestsRouteView } from "../components/pullRequest/PullRequestLinkOpener";
 
 const MAX_SEARCH_LABEL_CANDIDATES = 100;
 const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
@@ -44,6 +44,7 @@ export const Route = createFileRoute("/_chat/pull-requests")({
   // Include every optional key as explicit undefined when invalid so raw parent search values do
   // not survive the router's search merge.
   validateSearch: (raw: Record<string, unknown>): PullRequestsSearch => ({
+    pr: searchString(raw.pr, 4096),
     selectedUrl: searchString(raw.selectedUrl, 4096),
     involvement:
       raw.involvement === "reviewing" || raw.involvement === "authored" ? raw.involvement : "all",
@@ -85,5 +86,5 @@ export const Route = createFileRoute("/_chat/pull-requests")({
         : undefined,
     labels: pullRequestSearchLabels(raw.labels),
   }),
-  component: PullRequestsPage,
+  component: PullRequestsRouteView,
 });

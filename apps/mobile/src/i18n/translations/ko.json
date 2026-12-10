@@ -13248,5 +13248,7 @@
   ],
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], "개 실행 중"], "other": [["count"], "개 실행 중"] }]
-  ]
+  ],
+  "4b0edac127af34d7": ["None of your projects can open ", ["pullRequest"]],
+  "b1afa33d9dcd2cb4": "Add a project for this repository on one of your machines, then open the link again."
 }

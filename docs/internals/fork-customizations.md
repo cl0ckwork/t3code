@@ -328,11 +328,27 @@ Pull request list rows do not load comments, so their number menu has no Linear 
 does not have them yet. Drop this section if upstream adds Linear links to pull requests.
 
 **Copy all links** (both menus, and list rows) copies one message for chat tools such as Slack: a
-bold title over the host, Linear, and T3 Code links, as HTML with a Markdown plain-text fallback
-([`pullRequestShareLinks.ts`](../../packages/client-runtime/src/pullRequestShareLinks.ts)). The T3
-Code link is upstream's `/new?pr=` prompt link, because the Pull requests page selects a pull
-request only by the sender's own project and environment ids; it opens the reader's linked thread
-or offers a worktree on the PR branch, not the review page.
+bold title over the host, Linear, **T3 review**, and **T3 worktree** links, as HTML with a Markdown
+plain-text fallback ([`pullRequestShareLinks.ts`](../../packages/client-runtime/src/pullRequestShareLinks.ts)).
+T3 worktree is upstream's `/new?pr=` prompt link, which every T3 Code build reads. T3 review is the
+fork's pull request link below, which official builds ignore, so the message carries both.
+
+## Pull request links
+
+`https://app.t3.codes/pull-requests?pr=<url>` (and `t3code://pull-requests?pr=<url>`) opens a pull
+request's review in the reader's own T3 Code. Upstream's Pull requests page selects a pull request
+by the sender's project and environment ids, which mean nothing on another machine, so the link
+names only the pull request URL. [`promptLinks.ts`](../../packages/shared/src/promptLinks.ts) maps
+it like `/new` links (so the desktop opens it and app.t3.codes shows its landing page); the web
+route ([`PullRequestLinkOpener.tsx`](../../apps/web/src/components/pullRequest/PullRequestLinkOpener.tsx))
+and mobile's `PullRequestLink` screen wait for every reachable machine's projects, then resolve
+the URL with upstream's `resolveChangeRequestLinkTarget` and open the normal selection. With no
+project that can read it, they say so and offer the host page.
+
+Only fork builds read these links: app.t3.codes and official apps ignore them. Mobile has no
+universal link for the path, so a phone opens it through the landing page, as with `/new`. The
+trial Nitro client does not read them. Drop this section if upstream adds shareable pull request
+links.
 
 ## Sidebar environment filter
 

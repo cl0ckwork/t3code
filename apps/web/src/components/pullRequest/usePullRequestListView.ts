@@ -49,6 +49,8 @@ import { pullRequestFilterProjects } from "@t3tools/client-runtime/pull-request-
 import { pullRequestListEntryId } from "./pullRequestListGroups.logic";
 
 export interface PullRequestsSearch extends PullRequestListPreferences {
+  /** A shared pull request link to open; replaced by the selection it resolves to. */
+  readonly pr?: string | undefined;
   readonly selectedUrl?: string | undefined;
   readonly environmentId?: EnvironmentId | undefined;
   readonly projectId?: ProjectId | undefined;

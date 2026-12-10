@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { formatPullRequestShare, pullRequestT3Link } from "./pullRequestShareLinks.ts";
+import {
+  formatPullRequestShare,
+  pullRequestT3ReviewLink,
+  pullRequestT3WorktreeLink,
+} from "./pullRequestShareLinks.ts";
 
 describe("pull request share links", () => {
   it("opens the pull request by URL in the reader's own T3 Code", () => {
-    expect(pullRequestT3Link("https://github.com/acme/app/pull/42")).toBe(
-      "https://app.t3.codes/new?pr=https%3A%2F%2Fgithub.com%2Facme%2Fapp%2Fpull%2F42",
+    const pullRequestUrl = "https://github.com/acme/app/pull/42";
+    const encoded = "https%3A%2F%2Fgithub.com%2Facme%2Fapp%2Fpull%2F42";
+    expect(pullRequestT3WorktreeLink(pullRequestUrl)).toBe(
+      `https://app.t3.codes/new?pr=${encoded}`,
+    );
+    expect(pullRequestT3ReviewLink(pullRequestUrl)).toBe(
+      `https://app.t3.codes/pull-requests?pr=${encoded}`,
     );
   });
 

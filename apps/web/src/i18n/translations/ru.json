@@ -24770,6 +24770,7 @@
   "4b0edac127af34d7": ["None of your projects can open ", ["pullRequest"]],
   "b1afa33d9dcd2cb4": "Add a project for this repository on one of your machines, then open the link again.",
   "fc09d8447fe503b1": "T3 review",
-  "79ecfd9989c83fe8": "T3 worktree",
-  "f0f711a3e89e5bb1": [["count"], " in diff"]
+  "f0f711a3e89e5bb1": [["count"], " in diff"],
+  "530640a62cfbb735": "T3 thread",
+  "01b4d3a73c8668d5": "T3 web"
 }

@@ -248,8 +248,9 @@ it("offers the Linear issue only when the pull request has one", async () => {
       "**Ban defects** (#7)\n" +
         "[GitHub](https://github.com/owner/repo/pull/7) · " +
         `[Linear](${issueUrl}) · ` +
-        "[T3 review](https://app.t3.codes/pull-requests?pr=https%3A%2F%2Fgithub.com%2Fowner%2Frepo%2Fpull%2F7) · " +
-        "[T3 worktree](https://app.t3.codes/new?pr=https%3A%2F%2Fgithub.com%2Fowner%2Frepo%2Fpull%2F7)",
+        "[T3 thread](t3code://new?pr=https%3A%2F%2Fgithub.com%2Fowner%2Frepo%2Fpull%2F7) · " +
+        "[T3 review](t3code://pull-requests?pr=https%3A%2F%2Fgithub.com%2Fowner%2Frepo%2Fpull%2F7) · " +
+        "[T3 web](https://app.t3.codes/new?pr=https%3A%2F%2Fgithub.com%2Fowner%2Frepo%2Fpull%2F7)",
     );
   }
   const withoutIssue = setup();

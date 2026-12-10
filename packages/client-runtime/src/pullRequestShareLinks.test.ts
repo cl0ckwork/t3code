@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   formatPullRequestShare,
   pullRequestT3ReviewLink,
+  pullRequestT3ThreadLink,
   pullRequestT3WorktreeLink,
 } from "./pullRequestShareLinks.ts";
 
@@ -13,9 +14,8 @@ describe("pull request share links", () => {
     expect(pullRequestT3WorktreeLink(pullRequestUrl)).toBe(
       `https://app.t3.codes/new?pr=${encoded}`,
     );
-    expect(pullRequestT3ReviewLink(pullRequestUrl)).toBe(
-      `https://app.t3.codes/pull-requests?pr=${encoded}`,
-    );
+    expect(pullRequestT3ThreadLink(pullRequestUrl)).toBe(`t3code://new?pr=${encoded}`);
+    expect(pullRequestT3ReviewLink(pullRequestUrl)).toBe(`t3code://pull-requests?pr=${encoded}`);
   });
 
   it("formats a title over named links, escaping both formats", () => {

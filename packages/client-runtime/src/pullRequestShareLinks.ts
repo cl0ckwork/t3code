@@ -1,5 +1,4 @@
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
-import { buildPullRequestLink } from "@t3tools/shared/promptLinks";
 
 export interface PullRequestShareLink {
   readonly label: string;
@@ -25,12 +24,26 @@ export function pullRequestT3WorktreeLink(
   return url.toString();
 }
 
-/** Opens the pull request's review; only builds with the fork's pull request links read it. */
-export function pullRequestT3ReviewLink(
-  pullRequestUrl: string,
-  origin = DEFAULT_HOSTED_APP_URL,
-): string {
-  return buildPullRequestLink(pullRequestUrl, origin);
+function appLink(host: "new" | "pull-requests", pullRequestUrl: string): string {
+  const url = new URL(`t3code://${host}`);
+  url.searchParams.set("pr", pullRequestUrl);
+  return url.toString();
+}
+
+/**
+ * Opens the reader's desktop app straight on the pull request's thread, or offers a worktree for
+ * it. Every T3 Code desktop build reads it, and Slack keeps `t3code://` links clickable.
+ */
+export function pullRequestT3ThreadLink(pullRequestUrl: string): string {
+  return appLink("new", pullRequestUrl);
+}
+
+/**
+ * Opens the pull request's review in the desktop app. Only fork builds read it; app.t3.codes is
+ * upstream's, so the hosted form of this link would never reach the review.
+ */
+export function pullRequestT3ReviewLink(pullRequestUrl: string): string {
+  return appLink("pull-requests", pullRequestUrl);
 }
 
 const HTML_ESCAPES: Readonly<Record<string, string>> = {

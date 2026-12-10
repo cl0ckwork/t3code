@@ -124,8 +124,34 @@ export function resolveSidebarProjectScopeKeys(input: {
   ];
 }
 
+export interface SidebarScopeEnvironment {
+  readonly environmentId: EnvironmentId;
+  readonly label: string | null;
+}
+
+/** Environments that hold at least one project, in the order the project list first names them. */
+export function sidebarScopeEnvironments(
+  groups: ReadonlyArray<Pick<SidebarProjectSnapshot, "memberProjects">>,
+): SidebarScopeEnvironment[] {
+  const byId = new Map<EnvironmentId, SidebarScopeEnvironment>();
+  for (const group of groups) {
+    for (const member of group.memberProjects) {
+      const known = byId.get(member.environmentId);
+      if (!known || (known.label === null && member.environmentLabel !== null)) {
+        byId.set(member.environmentId, {
+          environmentId: member.environmentId,
+          label: member.environmentLabel,
+        });
+      }
+    }
+  }
+  return [...byId.values()];
+}
+
 export function resolveSidebarProjectScope(
-  input: Parameters<typeof resolveSidebarProjectScopeKeys>[0],
+  input: Parameters<typeof resolveSidebarProjectScopeKeys>[0] & {
+    readonly environmentIds?: ReadonlyArray<string>;
+  },
 ) {
   const projectScopeKeys = resolveSidebarProjectScopeKeys(input).filter(
     (key) => !input.groups.some((group) => group.projectKey === key && group.archived),
@@ -133,15 +159,32 @@ export function resolveSidebarProjectScope(
   const projectGroups = pickableProjectGroups(input.groups).filter((group) =>
     projectScopeKeys.includes(group.projectKey),
   );
+  // A stored environment with no projects here reads as no filter; the stored ids are kept,
+  // so the filter returns when that environment connects again.
+  const knownEnvironmentIds = new Set(
+    input.groups.flatMap((group) => group.memberProjectRefs.map((ref) => ref.environmentId)),
+  );
+  const environmentScopeIds = (input.environmentIds ?? []).filter((id) =>
+    knownEnvironmentIds.has(id as EnvironmentId),
+  );
+  const scopedRefs =
+    projectGroups.length > 0
+      ? projectGroups.flatMap((group) => group.memberProjectRefs)
+      : environmentScopeIds.length > 0
+        ? input.groups.flatMap((group) => group.memberProjectRefs)
+        : null;
   const scopedProjectKeys =
-    projectGroups.length === 0
+    scopedRefs === null
       ? null
       : new Set(
-          projectGroups.flatMap((group) =>
-            group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
-          ),
+          scopedRefs
+            .filter(
+              (ref) =>
+                environmentScopeIds.length === 0 || environmentScopeIds.includes(ref.environmentId),
+            )
+            .map((ref) => `${ref.environmentId}:${ref.projectId}`),
         );
-  return { projectScopeKeys, projectGroups, scopedProjectKeys };
+  return { projectScopeKeys, projectGroups, environmentScopeIds, scopedProjectKeys };
 }
 
 export function buildPhysicalToLogicalProjectKeyMap(input: {

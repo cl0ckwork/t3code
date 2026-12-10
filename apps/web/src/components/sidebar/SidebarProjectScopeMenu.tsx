@@ -434,6 +434,11 @@ export function SidebarProjectScopeMenu({
             );
           }}
         />
+        {scopeGroups.length > 1 ? (
+          <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+            <T>Shift-click to choose more than one project</T>
+          </p>
+        ) : null}
       </ComboboxPopup>
     </Combobox>
   );

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
+  resolveSidebarProjectScope,
+  sidebarScopeEnvironments,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -40,6 +42,45 @@ function makeProject(overrides: Partial<Project> = {}): Project {
 }
 
 describe("environment grouping", () => {
+  it("narrows the sidebar scope to the chosen environments", () => {
+    const shared = makeProject({ id: ProjectId.make("shared-here"), repositoryIdentity });
+    const sharedRemote = makeProject({
+      id: ProjectId.make("shared-remote"),
+      environmentId: remoteEnvironmentId,
+      repositoryIdentity,
+    });
+    const remoteOnly = makeProject({
+      id: ProjectId.make("remote-only"),
+      environmentId: remoteEnvironmentId,
+      title: "remote-only",
+      workspaceRoot: "/tmp/remote-only",
+    });
+    const groups = buildSidebarProjectSnapshots({
+      projects: [shared, sharedRemote, remoteOnly],
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: (environmentId) =>
+        environmentId === remoteEnvironmentId ? "Big Box" : null,
+    });
+
+    expect(sidebarScopeEnvironments(groups)).toEqual([
+      { environmentId: primaryEnvironmentId, label: null },
+      { environmentId: remoteEnvironmentId, label: "Big Box" },
+    ]);
+    const scope = (keys: string[], environmentIds: string[]) =>
+      resolveSidebarProjectScope({ groups, keys, environmentIds }).scopedProjectKeys;
+    expect(scope([], [])).toBeNull();
+    expect(scope([], [remoteEnvironmentId])).toEqual(
+      new Set([`${remoteEnvironmentId}:shared-remote`, `${remoteEnvironmentId}:remote-only`]),
+    );
+    // Both filters apply: the shared project, but only its copy on the remote machine.
+    expect(scope([repositoryIdentity.canonicalKey], [remoteEnvironmentId])).toEqual(
+      new Set([`${remoteEnvironmentId}:shared-remote`]),
+    );
+    // An environment with no projects here reads as no filter.
+    expect(scope([], ["env-gone"])).toBeNull();
+  });
+
   it("dedupes stale project rows before logical grouping", () => {
     const staleWithoutRepositoryIdentity = makeProject({
       id: ProjectId.make("project-stale"),

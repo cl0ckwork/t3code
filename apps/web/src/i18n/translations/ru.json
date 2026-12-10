@@ -24702,5 +24702,11 @@
   ],
   "39b83a62239554fc": "Сбросить направление шкал лимитов использования к значению по умолчанию",
   "1d28859f957f9a4b": "Израсходовано",
-  "4817dcff4ca87b3a": ["К этому моменту израсходовано ", ["elapsed"], "%"]
+  "4817dcff4ca87b3a": ["К этому моменту израсходовано ", ["elapsed"], "%"],
+  "13e0fc1e38bb34b6": "No active threads match these filters",
+  "ed7aa8090c8a1e1b": "No threads match these filters yet",
+  "3fe9728594a7340c": "Clear filters",
+  "8d47b0931ba49de4": ["Environments: ", ["environments"]],
+  "63a2f95c005ef301": "Show threads on",
+  "a946cdd4f84eaf7f": "Shift-click to choose more than one project"
 }

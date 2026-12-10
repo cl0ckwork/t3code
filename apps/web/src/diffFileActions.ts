@@ -15,7 +15,8 @@ interface OpenDiffFilePrimaryActionInput {
   readonly activeCwd: string | undefined;
   readonly repositoryRoot?: string | undefined;
   readonly line?: number;
-  readonly openInEditor: (targetPath: string) => void;
+  /** Opens a path as written: a diff names files, so `report.txt:12` is not a line link. */
+  readonly openInEditor: (targetPath: string, options: { readonly exactPath: true }) => void;
 }
 
 function normalizedRelativePathSegments(
@@ -121,5 +122,7 @@ export function openDiffFilePrimaryAction({
     return;
   }
 
-  openInEditor(activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath);
+  openInEditor(activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath, {
+    exactPath: true,
+  });
 }

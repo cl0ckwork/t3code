@@ -167,7 +167,9 @@ Claude dispatch. The fork's scanner also treats a backtick span still being type
 at a blank line, matching upstream's paragraph rule. Upstream
 [#48547](https://github.com/pingdotgg/t3code/pull/48547) declines a Claude steer that names a skill
 so it runs as the next turn; it reads mentions through `planClaudeSkillDispatch`, so a skill token
-inside code still steers.
+inside code still steers. Upstream [#52166](https://github.com/pingdotgg/t3code/pull/52166) and
+[#52395](https://github.com/pingdotgg/t3code/pull/52395) let a `$skill` end at trailing or
+full-width punctuation; the fork's `/skill` chip still needs whitespace after the name.
 
 The parsing and inline-token contract is shared in
 [`composerInlineTokens.ts`](../../packages/shared/src/composerInlineTokens.ts) and

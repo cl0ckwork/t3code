@@ -366,6 +366,18 @@ The Diff panel's comparison-target picker grows to fit its refs (up to 40rem) in
 18rem, and every truncated ref, including the trigger, shows its full name in a tooltip. Drop this
 if upstream stops truncating long branch names there.
 
+## Symbol peek in diffs
+
+Cmd/Ctrl-click on a name in a session or pull request diff opens a peek of its definitions,
+usages, imports, and mentions in text. The `projects.findSymbol` RPC
+([`symbolMatches.ts`](../../apps/server/src/workspace/symbolMatches.ts)) runs `git grep` at the
+diff's commit, falling back to the checkout; it is text search, not a language server, so it does
+not follow calls through types. [`SymbolPeek.tsx`](../../apps/web/src/components/diffs/SymbolPeek.tsx)
+ranks files in the diff first and tests last, and draws each line with the diff's syntax theme
+(upstream's file-search highlighter) with the name marked. Each kind has its own colour mark, files
+in the diff get a green "In diff" badge and count, and a long path loses its middle while its last
+folder and file name stay. Web only. Drop this if upstream adds go-to-definition in diffs.
+
 ## `.unit.*` files count as tests
 
 [`changedFileKind.ts`](../../packages/shared/src/changedFileKind.ts) adds `unit` to upstream's

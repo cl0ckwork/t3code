@@ -3,12 +3,15 @@ import type { EnvironmentId, ProjectSymbolMatch, ProjectSymbolMatchKind } from "
 import { plural, part, useGT } from "gt-react";
 import { useState } from "react";
 
+import { useRenderedAppearance } from "~/hooks/useTheme";
+import { cn } from "~/lib/utils";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectSymbolSearch } from "~/state/projects";
 import { useEnvironmentQuery } from "~/state/query";
 import { Popover, PopoverPopup } from "../ui/popover";
+import { HighlightedSearchLine } from "../search/HighlightedSearchLine";
 import { Spinner } from "../ui/spinner";
-import { rankSymbolMatches, symbolFromToken } from "./symbolPeek.logic";
+import { rankSymbolMatches, symbolFromToken, symbolRanges } from "./symbolPeek.logic";
 
 export interface SymbolPeekTarget {
   readonly environmentId: EnvironmentId;
@@ -32,6 +35,29 @@ type TokenClickContext =
   | { readonly type: "file"; readonly item: { readonly file: { readonly name: string } } };
 
 const SHOWN_MATCHES_PER_KIND = 40;
+
+const KIND_MARK: Record<ProjectSymbolMatchKind, string> = {
+  definition: "border-violet-500",
+  reference: "border-info",
+  import: "border-warning",
+  mention: "border-muted-foreground/40",
+};
+
+/** The folder's last segment stays whole so a long path loses its middle, not its end. */
+function splitPath(path: string): {
+  readonly folderHead: string;
+  readonly folderTail: string;
+  readonly file: string;
+} {
+  const slash = path.lastIndexOf("/");
+  const folder = path.slice(0, slash + 1);
+  const tailStart = folder.lastIndexOf("/", folder.length - 2) + 1;
+  return {
+    folderHead: folder.slice(0, tailStart),
+    folderTail: folder.slice(tailStart),
+    file: path.slice(slash + 1),
+  };
+}
 
 /** Cmd/Ctrl-click on an identifier in a diff opens a peek of where it is defined and used. */
 export function useSymbolPeek(target: SymbolPeekTarget | null) {
@@ -78,6 +104,7 @@ function SymbolPeekPopover({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const appearance = useRenderedAppearance();
   const access = useFilesystemReadAccess(target.environmentId);
   const result = useEnvironmentQuery(
     access.canReadFiles
@@ -124,8 +151,9 @@ function SymbolPeekPopover({
         <div className="flex min-w-0 flex-col gap-2 text-xs">
           <div className="flex items-center gap-2">
             <code className="truncate font-mono font-medium text-foreground">{request.symbol}</code>
+            {result.isPending ? <Spinner className="size-3" /> : null}
             {result.data !== null ? (
-              <span className="shrink-0 text-muted-foreground">
+              <span className="ml-auto shrink-0 text-muted-foreground">
                 {gt`${plural(
                   { count: result.data.matches.length },
                   {
@@ -135,7 +163,6 @@ function SymbolPeekPopover({
                 )}`}
               </span>
             ) : null}
-            {result.isPending ? <Spinner className="size-3" /> : null}
           </div>
           {!access.canReadFiles && !access.isPending ? (
             <p className="text-muted-foreground">{gt`You need file access on this environment to look up symbols.`}</p>
@@ -150,39 +177,80 @@ function SymbolPeekPopover({
             <p className="text-muted-foreground">{gt`No matches found.`}</p>
           ) : null}
           <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
-            {groups.map((group) => (
-              <section key={group.kind} className="flex flex-col">
-                <h3 className="px-1 pb-0.5 font-medium text-muted-foreground">{group.title}</h3>
-                {group.matches.slice(0, SHOWN_MATCHES_PER_KIND).map((match) => {
-                  const inDiff = target.diffPaths.has(match.path);
-                  return (
-                    <button
-                      key={`${match.path}:${match.lineNumber}`}
-                      type="button"
-                      className="flex min-w-0 flex-col items-start rounded-md px-1 py-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                      onClick={() => {
-                        target.onOpenMatch(match, inDiff);
-                        onClose();
-                      }}
-                    >
-                      <span className="flex w-full min-w-0 items-center gap-1.5 text-muted-foreground">
-                        <span className="truncate">
-                          {match.path}:{match.lineNumber}
-                        </span>
-                        {inDiff ? (
-                          <span className="shrink-0 rounded-sm bg-muted px-1 text-2xs text-foreground">
-                            {gt({ context: "file is part of the diff being reviewed" })`In diff`}
-                          </span>
-                        ) : null}
+            {groups.map((group) => {
+              const inDiffCount = group.matches.filter((match) =>
+                target.diffPaths.has(match.path),
+              ).length;
+              return (
+                <section key={group.kind} className="flex flex-col gap-0.5">
+                  <h3 className="flex items-center gap-1.5 px-1 pb-0.5 font-medium text-muted-foreground">
+                    <span
+                      className={cn("size-2 shrink-0 rounded-full border-2", KIND_MARK[group.kind])}
+                    />
+                    {group.title}
+                    {inDiffCount > 0 ? (
+                      <span className="font-normal text-success">
+                        {gt({
+                          context: "how many matches are in files of the diff being reviewed",
+                        })`${{
+                          count: inDiffCount,
+                        }} in diff`}
                       </span>
-                      <code className="w-full truncate font-mono text-foreground/90">
-                        {match.lineContent.trim()}
-                      </code>
-                    </button>
-                  );
-                })}
-              </section>
-            ))}
+                    ) : null}
+                  </h3>
+                  {group.matches.slice(0, SHOWN_MATCHES_PER_KIND).map((match) => {
+                    const inDiff = target.diffPaths.has(match.path);
+                    const { folderHead, folderTail, file } = splitPath(match.path);
+                    const line = match.lineContent.trim();
+                    return (
+                      <button
+                        key={`${match.path}:${match.lineNumber}`}
+                        type="button"
+                        className={cn(
+                          "flex min-w-0 flex-col items-start rounded-r-md border-l-2 py-1 pr-1 pl-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none",
+                          KIND_MARK[match.kind],
+                          inDiff && "bg-success/8",
+                        )}
+                        onClick={() => {
+                          target.onOpenMatch(match, inDiff);
+                          onClose();
+                        }}
+                      >
+                        <span className="flex w-full min-w-0 items-center gap-1.5">
+                          <span className="max-w-full shrink-0 truncate font-medium text-foreground">
+                            {file}
+                            <span className="font-normal text-muted-foreground">
+                              :{match.lineNumber}
+                            </span>
+                          </span>
+                          <span className="flex min-w-0 text-muted-foreground/60">
+                            <span className="min-w-0 truncate">{folderHead}</span>
+                            <span className="shrink-0">{folderTail}</span>
+                          </span>
+                          {inDiff ? (
+                            <span className="ml-auto shrink-0 rounded-sm bg-success/16 px-1 text-2xs font-medium text-success">
+                              {gt({ context: "file is part of the diff being reviewed" })`In diff`}
+                            </span>
+                          ) : null}
+                        </span>
+                        <code className="w-full truncate font-mono whitespace-pre">
+                          <HighlightedSearchLine
+                            match={{
+                              path: match.path,
+                              lineNumber: match.lineNumber,
+                              lineContent: line,
+                              matchRanges: symbolRanges(line, request.symbol),
+                            }}
+                            path={match.path}
+                            theme={appearance}
+                          />
+                        </code>
+                      </button>
+                    );
+                  })}
+                </section>
+              );
+            })}
           </div>
         </div>
       </PopoverPopup>

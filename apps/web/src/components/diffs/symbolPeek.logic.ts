@@ -118,3 +118,22 @@ export function rankSymbolMatches(
       proximity(left) - proximity(right),
   );
 }
+
+const IDENTIFIER_CHARACTER = /[\p{L}\p{N}_$]/u;
+
+/** Where `symbol` stands as a whole word in `line`, the way the server matched it. */
+export function symbolRanges(line: string, symbol: string): Array<{ start: number; end: number }> {
+  const ranges: Array<{ start: number; end: number }> = [];
+  for (let start = line.indexOf(symbol); start !== -1; start = line.indexOf(symbol, start + 1)) {
+    const end = start + symbol.length;
+    const before = line[start - 1];
+    const after = line[end];
+    if (
+      (before === undefined || !IDENTIFIER_CHARACTER.test(before)) &&
+      (after === undefined || !IDENTIFIER_CHARACTER.test(after))
+    ) {
+      ranges.push({ start, end });
+    }
+  }
+  return ranges;
+}

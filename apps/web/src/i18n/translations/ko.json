@@ -22154,5 +22154,8 @@
     ["count", "plural", { "other": ["풀 리퀘스트가 있는 스레드 ", ["shown"], "개"] }]
   ],
   "41c31c6ea26aba37": "분류",
-  "cdba86ce40c29852": "전달"
+  "cdba86ce40c29852": "전달",
+  "52017fa8bdbb332d": "Preview Markdown",
+  "851d3bbd52de7056": "The file contents could not be loaded for a preview.",
+  "b725c61c6d7808ab": "Loading preview…"
 }

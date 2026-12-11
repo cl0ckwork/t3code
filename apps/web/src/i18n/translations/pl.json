@@ -17277,7 +17277,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -24995,5 +25000,16 @@
     ]
   ],
   "41c31c6ea26aba37": "Organizuj",
-  "cdba86ce40c29852": "Przekaż"
+  "cdba86ce40c29852": "Przekaż",
+  "2c0675cc4a73fd46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file changed"],
+        "other": [["count"], " files changed"]
+      }
+    ]
+  ],
+  "1355a2b822b834a1": [["_gt_1"], ". Open diff"]
 }

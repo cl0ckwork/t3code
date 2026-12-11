@@ -4,16 +4,12 @@ import {
   formatPullRequestShare,
   pullRequestT3ReviewLink,
   pullRequestT3ThreadLink,
-  pullRequestT3WorktreeLink,
 } from "./pullRequestShareLinks.ts";
 
 describe("pull request share links", () => {
   it("opens the pull request by URL in the reader's own T3 Code", () => {
     const pullRequestUrl = "https://github.com/acme/app/pull/42";
     const encoded = "https%3A%2F%2Fgithub.com%2Facme%2Fapp%2Fpull%2F42";
-    expect(pullRequestT3WorktreeLink(pullRequestUrl)).toBe(
-      `https://app.t3.codes/new?pr=${encoded}`,
-    );
     expect(pullRequestT3ThreadLink(pullRequestUrl)).toBe(`t3code://new?pr=${encoded}`);
     expect(pullRequestT3ReviewLink(pullRequestUrl)).toBe(`t3code://pull-requests?pr=${encoded}`);
   });

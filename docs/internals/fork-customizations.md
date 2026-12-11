@@ -329,14 +329,13 @@ Pull request list rows do not load comments, so their number menu has no Linear 
 does not have them yet. Drop this section if upstream adds Linear links to pull requests.
 
 **Copy all links** (both menus, and list rows) copies one message for chat tools such as Slack: a
-bold title over the host, Linear, **T3 thread**, **T3 review**, and **T3 web** links, as HTML with a
+bold title over the host, Linear, **T3 thread**, and **T3 review** links, as HTML with a
 Markdown plain-text fallback ([`pullRequestShareLinks.ts`](../../packages/client-runtime/src/pullRequestShareLinks.ts)).
 T3 thread is upstream's prompt link as `t3code://new?pr=`: every desktop build opens the pull
 request's thread, or offers to check it out in a worktree. T3 review is the fork's pull request
 link below as `t3code://pull-requests?pr=`, which official builds ignore. Both are app links because
 an `https://app.t3.codes` link always opens the browser, and app.t3.codes is upstream's, so its form
-of the review link never reaches a review; Slack keeps `t3code://` links clickable. T3 web is the
-hosted `/new?pr=` link for readers without the desktop app.
+of the review link never reaches a review; Slack keeps `t3code://` links clickable.
 
 ## Pull request links
 

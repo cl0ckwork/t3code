@@ -364,6 +364,18 @@ saved per device as `sidebarEnvironmentScopeIds`. The project menu also says tha
 several projects, which upstream supports but does not show. Web and desktop only. Drop this if
 upstream adds an environment filter.
 
+## Changed-files chip under turns
+
+Upstream removed the changed-files card under assistant turns
+([#41317](https://github.com/pingdotgg/t3code/pull/41317)), so the Diff panel's "Turn N" was the
+only link from a turn to its changes. The fork shows one line under the turn's last assistant
+message instead: file count, +/- totals, and the first file names
+([`TurnChangedFilesChip.tsx`](../../apps/web/src/components/chat/TurnChangedFilesChip.tsx)). A
+click opens the Diff panel on that turn. It reads the checkpoint summaries the timeline already
+gets for rewind, so it has no state of its own. Checkpoints are saved after the run settles, so
+the chip can appear a moment after the turn ends. Side chats have no checkpoints and show none.
+Web and desktop only. Drop this if upstream brings back a per-turn changes link.
+
 ## Diff comparison picker
 
 The Diff panel's comparison-target picker grows to fit its refs (up to 40rem) instead of a fixed

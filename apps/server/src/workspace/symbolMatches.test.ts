@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a synchronous fixture runs the real git binary on a temp file
+// oxlint-disable effecttsgo/node-builtin-import -- a synchronous fixture runs the real git binary on a temp file
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

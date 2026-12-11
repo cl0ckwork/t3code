@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- fork test: stubs the stores to check server-side workspace resolution
 import { assert, describe, it } from "@effect/vitest";
 import { type OrchestrationV2ThreadProjection, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";

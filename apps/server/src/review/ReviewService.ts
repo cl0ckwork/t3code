@@ -67,13 +67,12 @@ export const make = Effect.gen(function* () {
             : new ReviewWorkspaceUnavailableError({ threadId, reason: "unavailable" }),
         ),
       );
-    const project = yield* projectStore
-      .get(projection.thread.projectId)
-      .pipe(
-        Effect.mapError(
-          () => new ReviewWorkspaceUnavailableError({ threadId, reason: "unavailable" }),
-        ),
-      );
+    const project = yield* projectStore.get(projection.thread.projectId).pipe(
+      Effect.tapError((cause) => Effect.logWarning("Review could not read the project", cause)),
+      Effect.mapError(
+        () => new ReviewWorkspaceUnavailableError({ threadId, reason: "unavailable" }),
+      ),
+    );
     if (Option.isNone(project)) {
       return yield* new ReviewWorkspaceUnavailableError({ threadId, reason: "unavailable" });
     }

@@ -8539,6 +8539,7 @@
   "2015dc02d7941a79": "Screenshot nicht verfügbar",
   "2011a2b6ad6ad620": [["label"], ". Details anzeigen"],
   "235efc13ab0959f1": [["kind"], " ", ["label"], " öffnen: ", ["title"]],
+  "da60b023e109ece8": ["Bildanhang, ", ["name"], ", ", ["size"], ", ", ["status"]],
   "d8b012879dd4aea8": ["Bildanhang, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Nicht verfügbarer Kontext, ", ["label"]],
   "37f1cbba3275d771": "Diese Installation verwendet die richtige Architektur.",
@@ -9447,6 +9448,9 @@
   "392f151cfaf9c7cc": "Enter speichert den Zitatkommentar; Command/Ctrl+Enter speichert und sendet; Shift+Enter für eine neue Zeile.",
   "719979312f837062": "Optionalen Kommentar hinzufügen...",
   "5faaba2f94d48413": "Kommentar kürzen",
+  "49e356fb6a8bc6f1": ["Im Eingabefeld speichern (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Speichern und senden (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Senden",
   "3c8a9de1773bb67a": "Kommentar verwerfen?",
   "abac141768d80661": "Weiter bearbeiten",
   "55ea4384a5bea291": "Speichern",
@@ -15993,16 +15997,7 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Sekunde",
-        "other": "Sekunden"
-      }
-    ]
-  ],
+  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -17463,6 +17458,7 @@
   "ea0324bb5ddefc34": "Chat: Neu lokal",
   "a12ba346e38de964": "Chat: Neu ohne Projekt",
   "9885c51393e9dc11": "Chat: Suchen",
+  "5e8bbccb58ddd7fe": "Chat: Auswahl zitieren",
   "8d71d280ab32e12a": "Editor: Favoriten öffnen",
   "7966c09e415a4f70": "Modellauswahl: Umschalten",
   "3f1877579ffd92cf": "Modellauswahl: Vorheriger Anbieter",
@@ -23433,25 +23429,19 @@
   ],
   "41c31c6ea26aba37": "Organisieren",
   "cdba86ce40c29852": "Übergeben",
+  "52017fa8bdbb332d": "Preview Markdown",
+  "851d3bbd52de7056": "The file contents could not be loaded for a preview.",
+  "b725c61c6d7808ab": "Loading preview…",
   "2c0675cc4a73fd46": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " file changed"],
-        "other": [["count"], " files changed"]
-      }
+      { "one": [["count"], " file changed"], "other": [["count"], " files changed"] }
     ]
   ],
   "1355a2b822b834a1": [["_gt_1"], ". Open diff"],
   "734f01e0d581d8d0": "Aktualisiere diesen Host, um Live-Workspace-Diffs zu sehen.",
-  "4edb551e8e04b910": [
-    "Worktree: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "4edb551e8e04b910": ["Worktree: ", { "i": 1, "v": "v" }],
   "24b6803802c24038": "Vor der letzten Komprimierung gemessen. Wird bei der nächsten Modellanfrage aktualisiert.",
   "9dbf917dfdea46b5": "Definitions",
   "6dd91c957f978214": "Usages",

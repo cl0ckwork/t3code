@@ -67,6 +67,12 @@ import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { ChatMarkdownAssetImage } from "./chat/ChatMarkdownMedia";
 import { workspaceAssetResource } from "./files/filePreviewMode";
+import {
+  DiffMarkdownPreview,
+  MarkdownPreviewToggle,
+  isMarkdownDiff,
+  togglePreviewPath,
+} from "./diffs/DiffMarkdownPreview";
 import { useHideTestFiles } from "./diffs/useHideTestFiles";
 import { useRenderedAppearance } from "../hooks/useTheme";
 import { useStableCallback } from "../hooks/useStableCallback";
@@ -879,6 +885,13 @@ export default function DiffPanel({
           cacheKey: selectedGitSource.diffHash,
         })
       : undefined;
+  const [markdownPreviewPaths, setMarkdownPreviewPaths] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const canPreviewMarkdown = (fileDiff: FileDiffMetadata) =>
+    currentLoadDiffFiles !== undefined &&
+    isMarkdownDiff(fileDiff) &&
+    !fileDiff.cacheKey?.endsWith(":pending");
   const loadDiffFiles: FileDiffContentsLoader = useStableCallback(async (fileDiff) => {
     if (!currentLoadDiffFiles) {
       throw new Error(gt`Diff file contents are unavailable for this selection.`);
@@ -1364,7 +1377,9 @@ export default function DiffPanel({
             aria-label={gt`Diff scope: ${{ scope: selectedScopeLabel }}`}
             data-workspace-focus-default
           >
-            <span className="truncate">{selectedScopeLabel}</span>
+            <span className="truncate" dir={textDirection(selectedScopeLabel)}>
+              {selectedScopeLabel}
+            </span>
             <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
           </DropdownMenuTrigger>
           {headerCommitSha !== null ? (
@@ -2099,14 +2114,24 @@ export default function DiffPanel({
                       const path = resolveFileDiffPath(fileDiff);
                       const state = fileStates.get(path);
                       return (
-                        <DiffFileHeaderSuffix
-                          filePath={path}
-                          workspaceRoot={activeCwd}
-                          hasStat={fileStats.has(path)}
-                          error={state?.error ?? false}
-                          truncated={state?.truncated ?? false}
-                          onRetry={retry}
-                        />
+                        <>
+                          <DiffFileHeaderSuffix
+                            filePath={path}
+                            workspaceRoot={activeCwd}
+                            hasStat={fileStats.has(path)}
+                            error={state?.error ?? false}
+                            truncated={state?.truncated ?? false}
+                            onRetry={retry}
+                          />
+                          {canPreviewMarkdown(fileDiff) ? (
+                            <MarkdownPreviewToggle
+                              previewing={markdownPreviewPaths.has(path)}
+                              onToggle={() =>
+                                setMarkdownPreviewPaths((paths) => togglePreviewPath(paths, path))
+                              }
+                            />
+                          ) : null}
+                        </>
                       );
                     }}
                     {...(lazySource
@@ -2130,6 +2155,19 @@ export default function DiffPanel({
                     onFileCollapsedChange={setDiffFileCollapsed}
                     imagePreviewPath={imagePreviewPath}
                     renderImagePreview={renderImagePreview}
+                    isMarkdownPreviewed={(fileDiff) =>
+                      canPreviewMarkdown(fileDiff) &&
+                      markdownPreviewPaths.has(resolveFileDiffPath(fileDiff))
+                    }
+                    renderMarkdownPreview={(fileDiff) => (
+                      <DiffMarkdownPreview
+                        fileDiff={fileDiff}
+                        loadDiffFiles={loadDiffFiles}
+                        cwd={preview?.cwd ?? activeCwd}
+                        environmentId={activeThread?.environmentId}
+                        threadRef={panelThreadRef ?? undefined}
+                      />
+                    )}
                     renderHeaderPrefix={(fileDiff, fileKey, collapsed) => {
                       return (
                         <DiffFileCollapseToggle

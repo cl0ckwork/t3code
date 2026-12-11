@@ -8492,6 +8492,7 @@
   "2015dc02d7941a79": "Captura de pantalla no disponible",
   "2011a2b6ad6ad620": [["label"], ". Mostrar detalles"],
   "235efc13ab0959f1": ["Abrir ", ["kind"], " ", ["label"], ": ", ["title"]],
+  "da60b023e109ece8": ["Imagen adjunta, ", ["name"], ", ", ["size"], ", ", ["status"]],
   "d8b012879dd4aea8": ["Imagen adjunta, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Contexto no disponible, ", ["label"]],
   "37f1cbba3275d771": "Esta instalación usa la arquitectura correcta.",
@@ -9357,6 +9358,9 @@
   "392f151cfaf9c7cc": "Enter para guardar el comentario de la cita; Command/Ctrl+Enter para guardar y enviar; Shift+Enter para una línea nueva.",
   "719979312f837062": "Añade un comentario opcional...",
   "5faaba2f94d48413": "Acortar comentario",
+  "49e356fb6a8bc6f1": ["Guardar en el editor (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Guardar y enviar (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Enviar",
   "3c8a9de1773bb67a": "¿Descartar tu comentario?",
   "abac141768d80661": "Seguir editando",
   "55ea4384a5bea291": "Guardar",
@@ -15924,16 +15928,7 @@
   "e05df18a60c4310e": "Política compartida",
   "1a242d5421628927": "Controla si el trabajo en segundo plano puede ejecutarse cuando vence un intervalo suscrito.",
   "77fdf9a4e5c0285d": "Actualiza en segundo plano el estado de las ramas remotas.",
-  "f611fca39aa67e8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "segundo",
-        "other": "segundos"
-      }
-    ]
-  ],
+  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
   "ec045fc4902f8611": "Intervalo de estado de los proveedores",
   "bae66b38e31db722": "Actualiza la disponibilidad, las versiones y el estado de autenticación de los proveedores. Las actualizaciones del catálogo de modelos siguen a las comprobaciones de actualización de proveedores.",
   "4105164e21ea3baf": "Monitor de energía del host",
@@ -17372,6 +17367,7 @@
   "ea0324bb5ddefc34": "Chat: nuevo local",
   "a12ba346e38de964": "Chat: nuevo sin proyecto",
   "9885c51393e9dc11": "Chat: buscar",
+  "5e8bbccb58ddd7fe": "Chat: citar selección",
   "8d71d280ab32e12a": "Editor: abrir favorito",
   "7966c09e415a4f70": "Selector de modelos: alternar",
   "3f1877579ffd92cf": "Selector de modelos: proveedor anterior",
@@ -23363,25 +23359,19 @@
   ],
   "41c31c6ea26aba37": "Organizar",
   "cdba86ce40c29852": "Transferir",
+  "52017fa8bdbb332d": "Preview Markdown",
+  "851d3bbd52de7056": "The file contents could not be loaded for a preview.",
+  "b725c61c6d7808ab": "Loading preview…",
   "2c0675cc4a73fd46": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " file changed"],
-        "other": [["count"], " files changed"]
-      }
+      { "one": [["count"], " file changed"], "other": [["count"], " files changed"] }
     ]
   ],
   "1355a2b822b834a1": [["_gt_1"], ". Open diff"],
   "734f01e0d581d8d0": "Actualiza este host para ver los diffs del espacio de trabajo en vivo.",
-  "4edb551e8e04b910": [
-    "Worktree: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "4edb551e8e04b910": ["Worktree: ", { "i": 1, "v": "v" }],
   "24b6803802c24038": "Medido antes de la última compactación. Se actualiza en la próxima solicitud al modelo.",
   "9dbf917dfdea46b5": "Definitions",
   "6dd91c957f978214": "Usages",

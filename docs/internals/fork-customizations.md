@@ -376,6 +376,18 @@ gets for rewind, so it has no state of its own. Checkpoints are saved after the 
 the chip can appear a moment after the turn ends. Side chats have no checkpoints and show none.
 Web and desktop only. Drop this if upstream brings back a per-turn changes link.
 
+## Markdown preview in diffs
+
+A Markdown file in the PR Code tab or the Diff panel has an eye button in its header. It swaps the
+file's code rows for the file rendered as Markdown
+([`DiffMarkdownPreview.tsx`](../../apps/web/src/components/diffs/DiffMarkdownPreview.tsx)). The
+viewer gets the file without its hunks, and the preview fills the file's top annotation, the slot
+image previews use. The text comes from the same loader that expands unchanged lines, so the
+preview shows the PR's head (or the comparison's new side), not the local checkout. Line comments
+hide while a file is previewed. The Diff panel offers it only where that loader exists (git
+uncommitted and branch scopes, not turn checkpoints). Web and desktop only. Drop this if upstream
+adds a rendered view for Markdown diffs.
+
 ## Diff comparison picker
 
 The Diff panel's comparison-target picker grows to fit its refs (up to 40rem) instead of a fixed

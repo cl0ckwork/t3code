@@ -9395,6 +9395,7 @@
   "2015dc02d7941a79": "Zrzut ekranu niedostępny",
   "2011a2b6ad6ad620": [["label"], ". Pokaż szczegóły"],
   "235efc13ab0959f1": ["Otwórz ", ["kind"], " ", ["label"], ": ", ["title"]],
+  "da60b023e109ece8": ["Załącznik obrazu, ", ["name"], ", ", ["size"], ", ", ["status"]],
   "d8b012879dd4aea8": ["Załącznik obrazu, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Niedostępny kontekst, ", ["label"]],
   "37f1cbba3275d771": "Ta instalacja używa poprawnej architektury.",
@@ -10316,6 +10317,9 @@
   "392f151cfaf9c7cc": "Enter zapisuje komentarz do cytatu; Command/Ctrl+Enter zapisuje i wysyła; Shift+Enter tworzy nową linię.",
   "719979312f837062": "Dodaj opcjonalny komentarz...",
   "5faaba2f94d48413": "Skróć komentarz",
+  "49e356fb6a8bc6f1": ["Zapisz w polu wiadomości (", ["shortcut"], ")"],
+  "b667ece21d884a48": ["Zapisz i wyślij (", ["shortcut"], ")"],
+  "5b77aa0071e5b735": "Wyślij",
   "3c8a9de1773bb67a": "Odrzucić komentarz?",
   "abac141768d80661": "Edytuj dalej",
   "55ea4384a5bea291": "Zapisz",
@@ -17277,12 +17281,7 @@
     [
       "count",
       "plural",
-      {
-        "few": "sekundy",
-        "many": "sekund",
-        "one": "sekunda",
-        "other": "sekundy"
-      }
+      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -18801,6 +18800,7 @@
   "ea0324bb5ddefc34": "Czat: Nowy lokalny",
   "a12ba346e38de964": "Czat: Nowy bez projektu",
   "9885c51393e9dc11": "Czat: Znajdź",
+  "5e8bbccb58ddd7fe": "Czat: Zacytuj zaznaczenie",
   "8d71d280ab32e12a": "Edytor: Otwórz ulubiony",
   "7966c09e415a4f70": "Selektor modeli: Przełącz",
   "3f1877579ffd92cf": "Selektor modeli: Poprzedni dostawca",
@@ -25001,25 +25001,19 @@
   ],
   "41c31c6ea26aba37": "Organizuj",
   "cdba86ce40c29852": "Przekaż",
+  "52017fa8bdbb332d": "Preview Markdown",
+  "851d3bbd52de7056": "The file contents could not be loaded for a preview.",
+  "b725c61c6d7808ab": "Loading preview…",
   "2c0675cc4a73fd46": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " file changed"],
-        "other": [["count"], " files changed"]
-      }
+      { "one": [["count"], " file changed"], "other": [["count"], " files changed"] }
     ]
   ],
   "1355a2b822b834a1": [["_gt_1"], ". Open diff"],
   "734f01e0d581d8d0": "Zaktualizuj tego hosta, aby wyświetlać diffy obszaru roboczego na żywo.",
-  "4edb551e8e04b910": [
-    "Worktree: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "4edb551e8e04b910": ["Worktree: ", { "i": 1, "v": "v" }],
   "24b6803802c24038": "Zmierzono przed ostatnią kompakcją. Zaktualizuje się przy następnym żądaniu do modelu.",
   "9dbf917dfdea46b5": "Definitions",
   "6dd91c957f978214": "Usages",
@@ -25032,15 +25026,7 @@
   "7390f9c9624330e2": "Nie udało się skopiować linku do Linear",
   "3be263daf4bfc87c": [
     "Więcej akcji dla ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
+    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
     "; dostępna aktualizacja"
   ],
   "d71302993b0b5a14": "Odśwież (dostępna aktualizacja)",

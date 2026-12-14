@@ -63,6 +63,11 @@ vi.mock("../../state/reviewTurnDiffs", () => ({
   lastReviewTurnDiffsAtom: () => "turn-diffs",
 }));
 vi.mock("./reviewState", () => ({ setReviewSelectedSectionId: vi.fn() }));
+vi.mock("../../state/preferences", () => ({
+  mobilePreferencesAtom: "preferences",
+  saveMobilePreferences: {},
+}));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 
 import { reviewEnvironment } from "../../state/review";
 import { useReviewSections } from "./useReviewSections";

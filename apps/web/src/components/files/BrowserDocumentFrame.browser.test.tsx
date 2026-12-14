@@ -6,10 +6,12 @@ import {
 } from "@t3tools/shared/htmlRender";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { render } from "../../../test/render";
 
 import { HtmlRenderDialog } from "../chat/HtmlRenderDialog";
@@ -157,6 +159,48 @@ describe("HtmlRenderDocument", () => {
 
     await vi.waitFor(() => expect(forwarded).toHaveBeenCalledWith("}"));
   });
+
+  it("opens the visible image beneath opacity-zero stacked images", async () => {
+    const swatch = (color: string) =>
+      `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="${color}"/></svg>`)}`;
+    const html = injectHtmlRenderBootstrap(`<!doctype html><html><head><style>
+      .stage { position: relative; width: 80px; height: 80px; }
+      .stage > img, .stage > div { position: absolute; inset: 0; width: 80px; height: 80px; }
+      .slide { opacity: 0; }
+      .slide.on { opacity: 1; }
+      .slide img { width: 80px; height: 80px; }
+    </style></head><body>
+      <div id="wrapped" class="stage">
+        <div class="slide on"><img alt="Riviera" src="${swatch("#1b7a8c")}"></div>
+        <div class="slide"><img alt="Hidden" src="${swatch("#333333")}"></div>
+      </div>
+      <div id="mutating" class="stage">
+        <img alt="Underneath" src="${swatch("#2d6a4f")}">
+        <img id="fader" alt="Top" src="${swatch("#d97706")}">
+      </div>
+      <script>
+        document.getElementById("fader").addEventListener("click", (event) => {
+          event.currentTarget.style.opacity = "0";
+        });
+      </script>
+    </body></html>`);
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    await using screen = await render(
+      <HtmlRenderDocument src={src} title="Gallery" className="h-72 w-60" />,
+    );
+
+    const frame = page.frameLocator(screen.getByTitle("Gallery"));
+    await frame.getByAltText("Hidden").click();
+    await expect
+      .element(page.getByRole("dialog").getByRole("img", { name: "Riviera" }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "Close image preview" }).click();
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+
+    await frame.getByAltText("Top").click();
+    await expect.element(page.getByRole("dialog").getByRole("img", { name: "Top" })).toBeVisible();
+  });
 });
 
 const scrollIntoViewPage = injectHtmlRenderBootstrap(`<!doctype html><html><head><style>
@@ -287,6 +331,60 @@ describe("BrowserDocumentFrame", () => {
     );
     await using screen = await render(frame("1", first));
     const iframes = () => Array.from(screen.container.querySelectorAll("iframe"));
+    await vi.waitFor(() => expect(reports.map((report) => report.y)).toContain(1200));
+
+    await screen.rerender(frame("2", second));
+    await vi.waitFor(() => expect(iframes().map((element) => element.src)).toEqual([second]));
+    const shown = iframes()[0]!.contentWindow;
+    expect(
+      reports.filter((report) => report.source === shown).map((report) => report.y),
+      "the next revision was uncovered before it took the reader's position",
+    ).toContain(1200);
+  });
+
+  it("opens the next revision where the reader left the page in a thread pop-out", async () => {
+    const tall = '<div style="height:5000px">report</div>';
+    using pages = (() => {
+      const urls = [
+        `${tall}<script>addEventListener("load",()=>scrollTo(0,1200))</script>`,
+        tall,
+      ].map((body) =>
+        URL.createObjectURL(new Blob([body + FILE_PREVIEW_SCROLL_SCRIPT], { type: "text/html" })),
+      );
+      return { urls, [Symbol.dispose]: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
+    })();
+    const [first, second] = pages.urls as [string, string];
+    const popoutWindow = window.open("about:blank", "", "popup,width=400,height=300");
+    if (popoutWindow === null) throw new Error("expected pop-out window to open");
+    using _popout = { [Symbol.dispose]: () => popoutWindow.close() };
+    const reports: Array<{ source: MessageEventSource | null; y: number }> = [];
+    const onMessage = (event: MessageEvent) => {
+      const scroll = readFilePreviewScroll(event.data);
+      if (scroll !== undefined) reports.push({ source: event.source, y: scroll.y });
+    };
+    popoutWindow.addEventListener("message", onMessage);
+    using _listener = {
+      [Symbol.dispose]: () => popoutWindow.removeEventListener("message", onMessage),
+    };
+    const frame = (revision: string, src: string) =>
+      createPortal(
+        <OwnerWindowContext value={popoutWindow}>
+          <div
+            style={{ display: "flex", flexDirection: "column", height: "300px", width: "400px" }}
+          >
+            <BrowserDocumentFrame
+              src={src}
+              title="Report"
+              pdf={false}
+              documentKey={`report:${revision}`}
+              documentId="report"
+            />
+          </div>
+        </OwnerWindowContext>,
+        popoutWindow.document.body,
+      );
+    await using screen = await render(frame("1", first));
+    const iframes = () => Array.from(popoutWindow.document.querySelectorAll("iframe"));
     await vi.waitFor(() => expect(reports.map((report) => report.y)).toContain(1200));
 
     await screen.rerender(frame("2", second));

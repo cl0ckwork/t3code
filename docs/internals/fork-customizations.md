@@ -276,18 +276,6 @@ revision, so it does not replace this section; both run. The fork's toast and me
 the diff but do not move upstream's pin, so the banner stays until "Load new commits" is used, and
 a merge in that window is refused against the old head (safe, but two clicks).
 
-## Merge-queue status (temporary backport)
-
-A GitHub pull request in the merge queue showed "Squash and merge" because T3 never read
-`isInMergeQueue`. The fork carries upstream PR
-[#34085](https://github.com/pingdotgg/t3code/pull/34085) unchanged: the PR detail reads
-`mergeQueueEntry`, web and mobile show the pull request as queued, and "Remove from queue" dequeues it.
-It sits beside upstream's `mergeQueueRemoval` read, which is a different fact (the queue dropped
-the pull request).
-
-When #34085 merges, take upstream's version and delete this section. If it closes unmerged, keep
-the code and say so here.
-
 ## Product analytics and relay tracing off
 
 The server builds [`AnalyticsService.layerDisabled`](../../apps/server/src/telemetry/AnalyticsService.ts)
@@ -361,8 +349,9 @@ more than one environment. [`resolveSidebarProjectScope`](../../apps/web/src/sid
 narrows the same `environmentId:projectId` set the project filter builds, so thread rows,
 notifications, and upstream's reveal-widening follow it; a reveal clears both filters. The choice is
 saved per device as `sidebarEnvironmentScopeIds`. The project menu also says that Shift-click picks
-several projects, which upstream supports but does not show. Web and desktop only. Drop this if
-upstream adds an environment filter.
+several projects, which upstream supports but does not show. Web and desktop only: upstream's mobile
+Chats list has its own environment filter ([#54144](https://github.com/pingdotgg/t3code/pull/54144)),
+but the web sidebar still has none. Drop this if upstream adds an environment filter to the web sidebar.
 
 ## Changed-files chip under turns
 

@@ -240,6 +240,7 @@ function stripTrailingMentionPunctuation(path: string): string {
 // to the same `)` or whitespace from every mark. A destination that failed there fails the same
 // way for each later link whose destination starts before it, so those are skipped.
 function* fileLinkMatches(text: string) {
+  if (!text.includes("](")) return;
   const open = new RegExp(FILE_LINK_OPEN_REGEX);
   let failedThrough = -1;
   for (let match = open.exec(text); match; match = open.exec(text)) {
@@ -302,32 +303,34 @@ function collectMentionTokens(text: string): ComposerInlineToken[] {
     });
   }
 
-  for (const match of text.matchAll(MENTION_TOKEN_REGEX)) {
-    const fullMatch = match[0];
-    const prefix = match[1] ?? "";
-    const quotedPath = match[2];
-    const rawPath = match[3] ?? "";
-    const path =
-      quotedPath !== undefined
-        ? quotedPath.replace(/\\(["\\])/g, "$1")
-        : stripTrailingMentionPunctuation(rawPath);
-    if (
-      !path ||
-      (quotedPath === undefined &&
-        (SCOPED_PACKAGE_REFERENCE_REGEX.test(path) || DECORATOR_CALL_REFERENCE_REGEX.test(path)))
-    ) {
-      continue;
+  if (text.includes("@")) {
+    for (const match of text.matchAll(MENTION_TOKEN_REGEX)) {
+      const fullMatch = match[0];
+      const prefix = match[1] ?? "";
+      const quotedPath = match[2];
+      const rawPath = match[3] ?? "";
+      const path =
+        quotedPath !== undefined
+          ? quotedPath.replace(/\\(["\\])/g, "$1")
+          : stripTrailingMentionPunctuation(rawPath);
+      if (
+        !path ||
+        (quotedPath === undefined &&
+          (SCOPED_PACKAGE_REFERENCE_REGEX.test(path) || DECORATOR_CALL_REFERENCE_REGEX.test(path)))
+      ) {
+        continue;
+      }
+      const start = (match.index ?? 0) + prefix.length;
+      const trimmed = quotedPath === undefined ? rawPath.length - path.length : 0;
+      const end = start + fullMatch.length - prefix.length - trimmed;
+      matches.push({
+        type: "mention",
+        value: path,
+        source: text.slice(start, end),
+        start,
+        end,
+      });
     }
-    const start = (match.index ?? 0) + prefix.length;
-    const trimmed = quotedPath === undefined ? rawPath.length - path.length : 0;
-    const end = start + fullMatch.length - prefix.length - trimmed;
-    matches.push({
-      type: "mention",
-      value: path,
-      source: text.slice(start, end),
-      start,
-      end,
-    });
   }
 
   return matches;
@@ -408,7 +411,12 @@ export function composerMathRanges(
     let wrappedEnd = 0;
     const stands = ranges.every(({ start, end }) => {
       if (!openers.has(end - 1)) {
-        return markedSkills.has(end - 1) || ends.get(start) === end || end <= wrappedEnd;
+        if (markedSkills.has(end - 1) || ends.get(start) === end) return true;
+        // `($x$+$y$)` also pairs `$x$`'s closing `$` with `$y$`'s opening one. A formula has a
+        // letter or digit; the `+` joining two formulas does not.
+        const joinsFormulas =
+          start === wrappedEnd - 1 && !/[\p{L}\p{N}]/u.test(masked.slice(start + 1, end - 1));
+        if (!joinsFormulas) return end <= wrappedEnd;
       }
       wrappedEnd = ends.get(end - 1) ?? 0;
       return wrappedEnd > 0;
@@ -432,25 +440,37 @@ export function collectComposerInlineTokens(
     (match) => !rangeOverlapsMarkdownCode(markdownCodeRanges, match.start, match.end),
   );
 
-  for (const match of text.matchAll(SKILL_TOKEN_REGEX)) {
-    const fullMatch = match[0];
-    const prefix = match[1] ?? "";
-    const value = match[2] ?? "";
-    if (!value) {
-      continue;
+  // `$` is the only ASCII currency symbol (`\p{Sc}`); skip regex scan for plain ASCII without `$`.
+  let mayHaveSkill = text.includes("$");
+  if (!mayHaveSkill) {
+    for (let i = 0; i < text.length; i += 1) {
+      if (text.charCodeAt(i) > 0x7f) {
+        mayHaveSkill = true;
+        break;
+      }
     }
-    const start = (match.index ?? 0) + prefix.length;
-    const end = start + fullMatch.length - prefix.length;
-    if (rangeOverlapsMarkdownCode(markdownCodeRanges, start, end)) {
-      continue;
+  }
+  if (mayHaveSkill) {
+    for (const match of text.matchAll(SKILL_TOKEN_REGEX)) {
+      const fullMatch = match[0];
+      const prefix = match[1] ?? "";
+      const value = match[2] ?? "";
+      if (!value) {
+        continue;
+      }
+      const start = (match.index ?? 0) + prefix.length;
+      const end = start + fullMatch.length - prefix.length;
+      if (rangeOverlapsMarkdownCode(markdownCodeRanges, start, end)) {
+        continue;
+      }
+      matches.push({
+        type: "skill",
+        value,
+        source: text.slice(start, end),
+        start,
+        end,
+      });
     }
-    matches.push({
-      type: "skill",
-      value,
-      source: text.slice(start, end),
-      start,
-      end,
-    });
   }
 
   const knownSlashSkillNames = options.knownSlashSkillNames;

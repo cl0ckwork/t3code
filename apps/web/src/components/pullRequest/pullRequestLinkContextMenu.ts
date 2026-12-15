@@ -10,10 +10,10 @@ import {
   UNKNOWN_SOURCE_CONTROL_CLIENT,
 } from "@t3tools/client-runtime/source-control-clients";
 
-import { msg } from "gt-react";
+import { type M, mSource, getMessages, msg } from "gt-react";
 
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
 
 import { toastManager } from "../ui/toast";
@@ -27,7 +27,7 @@ export type PullRequestLinkContextMenuAction =
 
 export const openOnHostLabel = (
   host: SourceControlDefinition,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string =>
   host === UNKNOWN_SOURCE_CONTROL_CLIENT
     ? resolve(msg("Open on host"))
@@ -43,6 +43,7 @@ export interface PullRequestShareSource {
 
 /** Copies the host, Linear, and T3 Code links as one message for chat tools such as Slack. */
 export async function copyPullRequestShareLinks(source: PullRequestShareSource): Promise<void> {
+  const m = await getMessages();
   const host = sourceControlClients.get(source.provider);
   const { markdown, html } = formatPullRequestShare({
     title: source.title,
@@ -73,6 +74,7 @@ export async function copyPullRequestShareLinks(source: PullRequestShareSource):
 function pullRequestLinkContextMenuItems(
   openLabel: string,
   linearUrl: string | null,
+  m: M,
 ): readonly ContextMenuItem<PullRequestLinkContextMenuAction>[] {
   return [
     { id: "copy-link", label: m(msg("Copy link")), icon: "copy" },
@@ -112,12 +114,13 @@ export async function showPullRequestLinkContextMenu({
   readonly position: { readonly x: number; readonly y: number };
   readonly source: ContextMenuSource;
 }): Promise<void> {
+  const m = await getMessages();
   const api = readLocalApi();
   if (!api) return;
   let action: PullRequestLinkContextMenuAction | null = null;
   try {
     action = await api.contextMenu.show(
-      pullRequestLinkContextMenuItems(openLabel, linearUrl),
+      pullRequestLinkContextMenuItems(openLabel, linearUrl, m),
       position,
       source,
     );

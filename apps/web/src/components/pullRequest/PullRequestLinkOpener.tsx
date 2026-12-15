@@ -3,12 +3,11 @@ import { parsePullRequestLink } from "@t3tools/client-runtime/prompt-links";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { promptLinkRepositoryName } from "@t3tools/shared/promptLinks";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { msg, useLocale } from "gt-react";
+import { msg, useLocale, useMessages } from "gt-react";
 import { useEffect } from "react";
 
 import { openOnHostLabel } from "./pullRequestLinkContextMenu";
 import { useOpenLink } from "~/browser/useOpenLink";
-import { m } from "~/i18n/messages";
 import { pullRequestLinkPanelTarget } from "~/lib/openPullRequestLink";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { allReachableShellsLiveAtom } from "~/state/shell";
@@ -26,6 +25,7 @@ export function PullRequestsRouteView() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const navigate = useNavigate();
   const locale = useLocale();
+  const m = useMessages();
   const openLink = useOpenLink(undefined);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a cold launch from a link has no projects yet; the link resolves once every reachable machine has reported them
@@ -80,11 +80,12 @@ export function PullRequestsRouteView() {
         children: openOnHostLabel(
           sourceControlClients.parseChangeRequestUrl(pullRequestUrl)?.definition ??
             sourceControlClients.get("unknown"),
+          m,
         ),
         onClick: () => void openLink(pullRequestUrl).catch(console.error),
       },
     });
-  }, [locale, navigate, openLink, pr, primaryEnvironmentId, projectsSettled]);
+  }, [locale, m, navigate, openLink, pr, primaryEnvironmentId, projectsSettled]);
 
   return <PullRequestsPage />;
 }

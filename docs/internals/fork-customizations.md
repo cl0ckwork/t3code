@@ -64,6 +64,10 @@ Keep these invariants on rebase:
 - A missing or unreadable thread returns a typed workspace error. It must not silently diff a
   different repository.
 
+Upstream rewrote its `ReviewService.test.ts` on real layers for the cwd API. The fork keeps its own
+`threadId` tests on `Layer.mock`, so the file is in `legacy-mock-soup-allowlist.json` until they
+move to real in-memory layers.
+
 ### Mixed-version environments
 
 The fork's review-diff and workspace-skill RPCs deliberately replace client `cwd` with persisted

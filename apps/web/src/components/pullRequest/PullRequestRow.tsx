@@ -207,6 +207,7 @@ function PullRequestRowImpl({
   sweeping?: boolean;
   onCloseSweepStart?: (entry: EnvironmentPullRequestEntry, event: PointerEvent) => void;
 }) {
+  const m = useMessages();
   const { Icon, providerName, terminology } = getSourceControlPresentationForKind(entry.provider);
   const resolve = useMessages();
   return (
@@ -254,7 +255,7 @@ function PullRequestRowImpl({
                   title: entry.title,
                   number: entry.number,
                   provider: entry.provider,
-                  openLabel: openOnHostLabel(sourceControlClients.get(entry.provider)),
+                  openLabel: openOnHostLabel(sourceControlClients.get(entry.provider), m),
                   position: { x: event.clientX, y: event.clientY },
                   source: contextMenuSourceOf(event),
                 });

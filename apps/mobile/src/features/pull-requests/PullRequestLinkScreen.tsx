@@ -3,12 +3,11 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { resolveChangeRequestLinkTarget } from "@t3tools/client-runtime/change-request-links";
 import { parsePullRequestLink } from "@t3tools/client-runtime/prompt-links";
 import { promptLinkRepositoryName } from "@t3tools/shared/promptLinks";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { EmptyState } from "../../components/ui/EmptyState";
-import { m } from "../../i18n/messages";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { environmentProjects } from "../../state/projects";
 import { environmentServerConfigsAtom } from "../../state/server";
@@ -27,6 +26,7 @@ function firstString(value: unknown): string | null {
  */
 export function PullRequestLinkScreen({ route }: StaticScreenProps<PullRequestLinkParams>) {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const settled = useAtomValue(promptLinkShellsSettledAtom);
   const projects = useAtomValue(environmentProjects.projectsAtom);

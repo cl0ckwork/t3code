@@ -1,4 +1,5 @@
 import type { ProjectSymbolMatch } from "@t3tools/contracts";
+import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
 
 const IDENTIFIER = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
 // Words that are never worth a lookup: keywords and literals every language repeats.
@@ -90,8 +91,6 @@ const SKIPPED_WORDS = new Set([
   "yield",
 ]);
 
-const TEST_PATH = /(?:^|\/)(?:__tests__|tests?|spec)\/|[._-](?:test|spec)\.[^/]+$|_test\.go$/;
-
 export function symbolFromToken(tokenText: string): string | null {
   const text = tokenText.trim();
   return IDENTIFIER.test(text) && !SKIPPED_WORDS.has(text) && text.length <= 128 ? text : null;
@@ -99,24 +98,26 @@ export function symbolFromToken(tokenText: string): string | null {
 
 /**
  * The server already lists definitions, references, imports, then mentions in text. Within each kind, a file in
- * the diff under review comes first, then a file beside the one clicked, then the rest; tests last.
+ * the diff under review comes first, then a file beside the one clicked, then the rest. Matches in tests and test
+ * support (the same rule as "Hide test files") are split off so they can sit apart, after everything else.
  */
 export function rankSymbolMatches(
   matches: ReadonlyArray<ProjectSymbolMatch>,
   diffPaths: ReadonlySet<string>,
   fromPath: string,
-): Array<ProjectSymbolMatch> {
+): { readonly code: Array<ProjectSymbolMatch>; readonly tests: Array<ProjectSymbolMatch> } {
   const folder = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/") + 1) : "";
   const proximity = (match: ProjectSymbolMatch) =>
     diffPaths.has(match.path) ? 0 : folder !== "" && match.path.startsWith(folder) ? 1 : 2;
   const kindOrder = { definition: 0, reference: 1, import: 2, mention: 3 } as const;
-  const isTest = (match: ProjectSymbolMatch) => (TEST_PATH.test(match.path) ? 1 : 0);
-  return matches.toSorted(
+  const ranked = matches.toSorted(
     (left, right) =>
-      kindOrder[left.kind] - kindOrder[right.kind] ||
-      isTest(left) - isTest(right) ||
-      proximity(left) - proximity(right),
+      kindOrder[left.kind] - kindOrder[right.kind] || proximity(left) - proximity(right),
   );
+  return {
+    code: ranked.filter((match) => !isTestChangedFile(match.path)),
+    tests: ranked.filter((match) => isTestChangedFile(match.path)),
+  };
 }
 
 const IDENTIFIER_CHARACTER = /[\p{L}\p{N}_$]/u;

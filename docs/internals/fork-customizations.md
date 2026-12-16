@@ -175,6 +175,9 @@ inside code still steers. Upstream [#52166](https://github.com/pingdotgg/t3code/
 [#52395](https://github.com/pingdotgg/t3code/pull/52395) let a `$skill` end at trailing or
 full-width punctuation, and [#52995](https://github.com/pingdotgg/t3code/pull/52995) lets
 bold, italic, or strikethrough markers wrap one; the fork's `/skill` chip uses the same rules.
+Upstream [#45126](https://github.com/pingdotgg/t3code/pull/45126) adds `:skill-name`, which
+pastes a local skill's text into the draft instead of selecting it. It is a third trigger on the
+same picker, not a structured selection, so it replaces none of the fork's skill rules.
 
 The parsing and inline-token contract is shared in
 [`composerInlineTokens.ts`](../../packages/shared/src/composerInlineTokens.ts) and
@@ -453,6 +456,10 @@ plugins there, so linked plugins get that wait too, which closes the startup rac
 [#40284](https://github.com/pingdotgg/t3code/issues/40284). Upstream
 [#51840](https://github.com/pingdotgg/t3code/pull/51840) skips manifest-disabled plugins in the
 skill picker; the backport's reader already applies the same rule to global plugins.
+
+Upstream moved the text-generation availability check into `provider/acp/AntigravityConfig.ts` so
+the driver need not load the text-generation module. The backport's plugin-aware check
+(`isAntigravityProfileClean`, taking `userHome`) replaces upstream's there.
 
 When #39082 merges, take upstream's version and delete this section. If it closes unmerged, keep
 the code and say so here.

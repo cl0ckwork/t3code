@@ -33,8 +33,9 @@ const oauthServer = (
     readonly basicOnly?: boolean;
     readonly tokenError?: string;
     /** Where the metadata lives: the usual well-knowns, only under an issuer's path (OpenID
-     * Connect), or only in the challenge to an unauthenticated request. */
-    readonly discovery?: "standard" | "oidc-appended" | "challenge";
+     * Connect), only in the challenge to an unauthenticated request, or, for a URL with a query,
+     * in a challenge while the well-knowns describe the URL without it (Supabase). */
+    readonly discovery?: "standard" | "oidc-appended" | "challenge" | "query-challenge";
     /** Metadata past the size T3 reads. */
     readonly oversizedMetadata?: boolean;
   } = {},
@@ -65,7 +66,7 @@ const oauthServer = (
                 response.writeHead(status, { "content-type": "application/json" });
                 response.end(JSON.stringify(value));
               };
-              const path = (request.url ?? "").split("?")[0] ?? "";
+              const [path = "", query] = (request.url ?? "").split("?");
               const issuer =
                 options.issuer ?? (discovery === "oidc-appended" ? `${base}/tenant` : base);
               const resourceDocument = {
@@ -76,6 +77,15 @@ const oauthServer = (
                 return discovery === "challenge" ? json(404, {}) : json(200, resourceDocument);
               }
               if (discovery === "challenge" && path === "/prm") return json(200, resourceDocument);
+              if (discovery === "query-challenge" && path === "/prm" && query !== undefined) {
+                return json(200, { ...resourceDocument, resource: `${base}/mcp?${query}` });
+              }
+              if (discovery === "query-challenge" && path === "/mcp" && query !== undefined) {
+                response.writeHead(401, {
+                  "www-authenticate": `Bearer resource_metadata="${base}/prm?${query}"`,
+                });
+                return response.end();
+              }
               if (discovery === "challenge" && path === "/mcp" && request.method === "GET") {
                 response.writeHead(401, {
                   "www-authenticate": `Bearer resource_metadata="${base}/prm"`,
@@ -483,12 +493,13 @@ it.effect("keeps one grant per server address, even when two share a name", () =
 
 it.effect("finds metadata under an issuer's path and in a sign-in challenge", () =>
   Effect.gen(function* () {
-    for (const discovery of ["oidc-appended", "challenge"] as const) {
+    for (const discovery of ["oidc-appended", "challenge", "query-challenge"] as const) {
       const mock = yield* oauthServer({ discovery });
       const oauth = yield* McpClientOAuth.McpClientOAuth;
+      const url = discovery === "query-challenge" ? `${mock.url}?read_only=true` : mock.url;
       const server: ResolvedMcpServer = {
         name: `found-${discovery}`,
-        transport: { type: "http", url: mock.url, headers: [] },
+        transport: { type: "http", url, headers: [] },
       };
       assert.strictEqual(yield* oauth.status(server), "signedOut", discovery);
     }

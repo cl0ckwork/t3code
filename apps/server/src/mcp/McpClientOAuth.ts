@@ -365,13 +365,27 @@ const make = Effect.gen(function* () {
     const resource = parseCredentialDestination(url);
     if (resource === undefined) return null;
     const resourcePath = resource.pathname === "/" ? "" : resource.pathname;
-    const protectedResource =
-      (yield* metadata(`${resource.origin}/.well-known/oauth-protected-resource${resourcePath}`)) ??
-      (yield* metadata(`${resource.origin}/.well-known/oauth-protected-resource`)) ??
-      (yield* challengedMetadata(resource));
-    // A resource document naming another resource describes some other server (RFC 9728 §3.3).
-    const named = stringOf(protectedResource?.resource);
-    if (named !== undefined && !sameIdentifier(named, url)) {
+    const sources = [
+      metadata(`${resource.origin}/.well-known/oauth-protected-resource${resourcePath}`),
+      metadata(`${resource.origin}/.well-known/oauth-protected-resource`),
+      challengedMetadata(resource),
+    ];
+    let protectedResource: typeof JsonObject.Type | undefined;
+    let namedOther = false;
+    for (const source of sources) {
+      const candidate = yield* source;
+      if (candidate === undefined) continue;
+      // A document naming another resource describes some other server (RFC 9728 §3.3). The
+      // well-known paths drop a query (`/mcp?read_only=true`), so the challenge may still match.
+      const named = stringOf(candidate.resource);
+      if (named !== undefined && !sameIdentifier(named, url)) {
+        namedOther = true;
+        continue;
+      }
+      protectedResource = candidate;
+      break;
+    }
+    if (protectedResource === undefined && namedOther) {
       discovered.set(url, { at: now, value: null });
       return null;
     }

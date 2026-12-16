@@ -464,6 +464,16 @@ the driver need not load the text-generation module. The backport's plugin-aware
 When #39082 merges, take upstream's version and delete this section. If it closes unmerged, keep
 the code and say so here.
 
+## MCP sign-in for server URLs with a query
+
+An MCP server URL such as `https://mcp.supabase.com/mcp?read_only=true` showed "No sign in".
+The RFC 9728 well-known paths drop the query, so they describe `.../mcp`, and upstream's
+discovery stopped at the first document that names another resource. In
+[`McpClientOAuth.ts`](../../apps/server/src/mcp/McpClientOAuth.ts) such a document only skips to the
+next source, so the 401 challenge's `resource_metadata` (which keeps the query) can still match.
+The exact-match rule stays: a document is used only when its `resource` is the configured URL.
+Drop this if upstream makes the same change.
+
 ## Agent orchestration instructions
 
 [`orchestrationInstructions.ts`](../../packages/provider-core/src/server/orchestrationInstructions.ts)

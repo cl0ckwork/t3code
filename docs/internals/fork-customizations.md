@@ -49,6 +49,12 @@ Upstream refetches the working-tree preview when `vcs.status` for the selected r
 changes. That status read still sends a client `cwd`, but only as a refetch key; the diff itself
 stays thread-scoped (web `DiffPanel`, mobile `useReviewSections`).
 
+Upstream [#58410](https://github.com/pingdotgg/t3code/pull/58410) refetches an uncommitted diff
+after a file save, keyed on the preview's `cwd`. The fork's preview has no `cwd`, so it keys on
+`repositoryCwd` when set and otherwise on an environment-wide write counter
+(`projectFileWriteRevision` in client-runtime): any save in that environment refetches open
+thread previews. Patch reads stay fingerprint-cached, so the extra refetch is one preview read.
+
 Upstream's multi-repository projects let the Diff panel and the Git actions Changes row pick one
 of the thread's repositories. Those requests add an optional `repositoryCwd`, and
 `ReviewService.resolveThreadWorkspace` accepts it only inside the thread workspace, the project

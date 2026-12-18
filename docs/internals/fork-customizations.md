@@ -357,14 +357,20 @@ links.
 
 ## Sidebar environment filter
 
-The sidebar header has a machine filter beside upstream's project filter, shown when projects span
-more than one environment. [`resolveSidebarProjectScope`](../../apps/web/src/sidebarProjectGrouping.ts)
-narrows the same `environmentId:projectId` set the project filter builds, so thread rows,
-notifications, and upstream's reveal-widening follow it; a reveal clears both filters. The choice is
-saved per device as `sidebarEnvironmentScopeIds`. The project menu also says that Shift-click picks
-several projects, which upstream supports but does not show. Web and desktop only: upstream's mobile
-Chats list has its own environment filter ([#54144](https://github.com/pingdotgg/t3code/pull/54144)),
-but the web sidebar still has none. Drop this if upstream adds an environment filter to the web sidebar.
+Upstream [#25069](https://github.com/pingdotgg/t3code/pull/25069) added an environment filter
+inside the web Projects menu (`sidebarExcludedEnvironmentIds`), so the fork's own machine button is
+gone. Two fork rules stay on top of upstream's state:
+
+- Thread notifications follow the environment filter as well as the project filter.
+  [`ThreadNotificationCoordinator.tsx`](../../apps/web/src/components/ThreadNotificationCoordinator.tsx)
+  builds its groups without the excluded environments. Upstream still notifies for a hidden
+  environment.
+- The Projects menu says that Shift-click picks several projects, which upstream supports but does
+  not show.
+
+Upstream does not widen the environment filter when the open thread is in a hidden environment, so
+that thread has no sidebar row. The fork's old filter cleared itself in that case; that rule was not
+ported. Drop the notification rule if upstream scopes notifications by environment.
 
 ## Changed-files chip under turns
 

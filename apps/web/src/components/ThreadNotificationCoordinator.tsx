@@ -502,29 +502,36 @@ export function startThreadNotifications(
 
   const syncProjectScope = () => {
     const settings = selectProjectGroupingSettings(getClientSettings());
+    const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } = useUiStateStore.getState();
+    const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
     const groups = buildSidebarProjectSnapshots(
       {
         projects: registry.get(environmentProjects.projectsAtom),
         settings,
+        excludedEnvironmentIds,
         groupScratchProjects: true,
         primaryEnvironmentId: registry.get(primaryEnvironmentIdAtom),
         resolveEnvironmentLabel: () => null,
       },
       mSource,
     );
-    const scope = resolveSidebarProjectScope({
-      groups,
-      keys: useUiStateStore.getState().sidebarProjectScopeKeys,
-      environmentIds: useUiStateStore.getState().sidebarEnvironmentScopeIds,
-      settings,
-    });
-    scopedProjectKeys = scope.scopedProjectKeys;
+    const scope = resolveSidebarProjectScope({ groups, keys: sidebarProjectScopeKeys, settings });
+    // Fork: the sidebar's environment filter also silences hidden environments.
+    scopedProjectKeys =
+      scope.scopedProjectKeys ??
+      (excludedEnvironmentIds.size === 0
+        ? null
+        : new Set(
+            groups.flatMap((group) =>
+              group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+            ),
+          ));
     closeHiddenPending();
   };
   const unsubscribeProjectScope = useUiStateStore.subscribe((state, previous) => {
     if (
       state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys ||
-      state.sidebarEnvironmentScopeIds !== previous.sidebarEnvironmentScopeIds
+      state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds
     ) {
       syncProjectScope();
     }

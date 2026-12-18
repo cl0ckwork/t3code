@@ -4,8 +4,8 @@ import {
   buildPhysicalToLogicalProjectKeyMap,
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
+  filterSidebarProjectScopeKeysByEnvironment,
   resolveSidebarProjectScope,
-  sidebarScopeEnvironments,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -43,45 +43,6 @@ function makeProject(overrides: Partial<Project> = {}): Project {
 }
 
 describe("environment grouping", () => {
-  it("narrows the sidebar scope to the chosen environments", () => {
-    const shared = makeProject({ id: ProjectId.make("shared-here"), repositoryIdentity });
-    const sharedRemote = makeProject({
-      id: ProjectId.make("shared-remote"),
-      environmentId: remoteEnvironmentId,
-      repositoryIdentity,
-    });
-    const remoteOnly = makeProject({
-      id: ProjectId.make("remote-only"),
-      environmentId: remoteEnvironmentId,
-      title: "remote-only",
-      workspaceRoot: "/tmp/remote-only",
-    });
-    const groups = buildSidebarProjectSnapshots({
-      projects: [shared, sharedRemote, remoteOnly],
-      settings: defaultGroupingSettings,
-      primaryEnvironmentId,
-      resolveEnvironmentLabel: (environmentId) =>
-        environmentId === remoteEnvironmentId ? "Big Box" : null,
-    });
-
-    expect(sidebarScopeEnvironments(groups)).toEqual([
-      { environmentId: primaryEnvironmentId, label: null },
-      { environmentId: remoteEnvironmentId, label: "Big Box" },
-    ]);
-    const scope = (keys: string[], environmentIds: string[]) =>
-      resolveSidebarProjectScope({ groups, keys, environmentIds }).scopedProjectKeys;
-    expect(scope([], [])).toBeNull();
-    expect(scope([], [remoteEnvironmentId])).toEqual(
-      new Set([`${remoteEnvironmentId}:shared-remote`, `${remoteEnvironmentId}:remote-only`]),
-    );
-    // Both filters apply: the shared project, but only its copy on the remote machine.
-    expect(scope([repositoryIdentity.canonicalKey], [remoteEnvironmentId])).toEqual(
-      new Set([`${remoteEnvironmentId}:shared-remote`]),
-    );
-    // An environment with no projects here reads as no filter.
-    expect(scope([], ["env-gone"])).toBeNull();
-  });
-
   it("reuses a grouping index only for the same project snapshot and grouping inputs", () => {
     const projects = [
       makeProject({ repositoryIdentity }),
@@ -111,6 +72,51 @@ describe("environment grouping", () => {
     expect(
       buildPhysicalToLogicalProjectKeyMap({ ...differentOptions, primaryEnvironmentId: null }),
     ).not.toBe(changed);
+  });
+
+  it("keeps the project when switching hosts through an empty selection", () => {
+    const input = {
+      projects: [
+        makeProject({ repositoryIdentity }),
+        makeProject({ environmentId: remoteEnvironmentId, repositoryIdentity }),
+      ],
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: () => null,
+    };
+    const environmentIds = [primaryEnvironmentId, remoteEnvironmentId];
+    const groups = buildSidebarProjectSnapshots({
+      ...input,
+      excludedEnvironmentIds: new Set([remoteEnvironmentId]),
+    });
+    const keys = [groups[0]!.projectKey];
+    const change = { groups, keys, environmentIds, settings: defaultGroupingSettings };
+    expect(
+      filterSidebarProjectScopeKeysByEnvironment({
+        ...change,
+        excludedEnvironmentIds: new Set([primaryEnvironmentId]),
+      }),
+    ).toEqual([]);
+    const empty = new Set(environmentIds);
+    const saved = filterSidebarProjectScopeKeysByEnvironment({
+      ...change,
+      excludedEnvironmentIds: empty,
+    });
+    expect(saved).toEqual(keys);
+    const hidden = buildSidebarProjectSnapshots({ ...input, excludedEnvironmentIds: empty });
+    const remoteOnly = new Set([primaryEnvironmentId]);
+    const restored = filterSidebarProjectScopeKeysByEnvironment({
+      ...change,
+      groups: hidden,
+      keys: saved,
+      excludedEnvironmentIds: remoteOnly,
+    });
+    const scope = resolveSidebarProjectScope({
+      groups: buildSidebarProjectSnapshots({ ...input, excludedEnvironmentIds: remoteOnly }),
+      keys: restored,
+    });
+    expect(scope.projectScopeKeys).toEqual(keys);
+    expect(scope.scopedProjectKeys).toEqual(new Set(["env-remote:project-1"]));
   });
 
   it("dedupes stale project rows before logical grouping", () => {

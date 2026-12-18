@@ -15,6 +15,7 @@
     "build:desktop:daily": "vp run build:desktop",
     "start:desktop:daily": "env -u VITE_DEV_SERVER_URL T3CODE_HOME=\"$HOME/.t3\" vp run start:desktop",
     "desktop:daily": "vp run build:desktop:daily && vp run start:desktop:daily",
+    "dev:fake-github": "node scripts/dev-fake-github.ts",
     "migrate-dev-db": "node apps/server/scripts/migrate-dev-db.ts",
     "start": "vp run --filter t3 start",
     "start:desktop": "vp run --filter @t3tools/desktop start",

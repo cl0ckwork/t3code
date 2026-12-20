@@ -47,7 +47,8 @@ diff until its first send. Upstream's changed-image previews for draft threads
 
 Upstream refetches the working-tree preview when `vcs.status` for the selected repository
 changes. That status read still sends a client `cwd`, but only as a refetch key; the diff itself
-stays thread-scoped (web `DiffPanel`, mobile `useReviewSections`).
+stays thread-scoped (web `DiffPanel`, mobile `useReviewSections`, mobile-nitro
+`ThreadReviewScreen`).
 
 Upstream [#58410](https://github.com/pingdotgg/t3code/pull/58410) refetches an uncommitted diff
 after a file save, keyed on the preview's `cwd`. The fork's preview has no `cwd`, so it keys on

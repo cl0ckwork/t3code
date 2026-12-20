@@ -49,6 +49,8 @@ export interface CollectComposerInlineTokensOptions {
   readonly knownSlashSkillNames?: ReadonlySet<string>;
   /** Formulas keep their literal tokens; without it, nothing is read as math. */
   readonly findMath?: FindMathRanges;
+  /** The text's own `collectComposerContextReferences` result, when the caller already has it. */
+  readonly contextReferences?: ReadonlyArray<{ start: number; end: number }>;
 }
 
 interface MarkdownCodeRange {
@@ -361,10 +363,14 @@ export function composerMathRanges(
   text: string,
   findMath: FindMathRanges,
   mentions: ReadonlyArray<ComposerInlineToken> = collectMentionTokens(text),
+  contextReferences: ReadonlyArray<{
+    start: number;
+    end: number;
+  }> = collectComposerContextReferences(text),
 ) {
   const links = [
     ...mentions.filter((mention) => mention.type === "mention" && mention.source.startsWith("[")),
-    ...collectComposerContextReferences(text),
+    ...contextReferences,
   ];
   let masked = "";
   let maskedThrough = 0;
@@ -521,7 +527,7 @@ export function collectComposerInlineTokens(
   // Confirmed trailing file links are masked too, so a kept chip is not read as TeX.
   const math =
     matches.length > 0 && options.findMath
-      ? composerMathRanges(text, options.findMath, matches)
+      ? composerMathRanges(text, options.findMath, matches, options.contextReferences)
       : [];
   const sorted = matches
     .filter(

@@ -127,6 +127,7 @@ describe("splitPromptIntoComposerSegments", () => {
     expect(
       splitPromptIntoComposerSegments(
         "Use /review-follow-up please",
+        undefined,
         new Set(["review-follow-up"]),
       ),
     ).toEqual([

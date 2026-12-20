@@ -2,7 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { deriveThreadCheckpointSummaries } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { reviewTurnDiffText } from "@t3tools/client-runtime/state/thread-repositories";
 import { buildCheckpointDiffTargets } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import {
+  branchChangesStatusRevision,
+  revisionedQuery,
+  workingTreeStatusRevision,
+} from "@t3tools/client-runtime/state/revisionedQuery";
+import type { EnvironmentId, ScopedThreadRef, ThreadId, VcsStatusResult } from "@t3tools/contracts";
 import {
   buildReviewCommentTarget,
   formatReviewSelectedRangeLabel,
@@ -29,6 +34,7 @@ import { useOptionalAtomValue } from "../../state/optionalAtom.ts";
 import { orchestrationEnvironment } from "../../state/orchestration.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { reviewEnvironment } from "../../state/review.ts";
+import { vcsEnvironment } from "../../state/vcs.ts";
 import {
   addReviewComment,
   pendingReviewCommentsAtom,
@@ -63,21 +69,32 @@ import {
   reviewDefaultSectionFor,
 } from "./reviewModel.ts";
 import { serverEnvironment } from "../../state/server.ts";
+import { useFloatingBottom } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
 /**
- * A git preview of the thread's folder, or nothing while it cannot be read. Fork: the host
- * resolves the folder from the thread, so a host without thread-scoped diffs gets no request.
+ * A git preview of the thread's folder, or nothing while it cannot be read. It follows Git
+ * status too: a checkout, pull or reset outside a turn moves no workspace mutation id. Fork: the
+ * host resolves the folder from the thread, so a host without thread-scoped diffs gets no request.
  */
 function useGitPreview(
   environmentId: EnvironmentId,
   threadId: ThreadId | null,
   sourceKind: ReviewGitSectionKind,
+  status: VcsStatusResult | null,
 ) {
+  const detail =
+    sourceKind === "working-tree"
+      ? workingTreeStatusRevision(status)
+      : branchChangesStatusRevision(status);
   const atom =
     threadId === null
       ? null
-      : reviewEnvironment.diffPreview({ environmentId, input: { threadId, sourceKind } });
+      : revisionedQuery(
+          reviewEnvironment.diffPreview({ environmentId, input: { threadId, sourceKind } }),
+          null,
+          detail === undefined ? {} : { detail },
+        );
   return { atom, result: useOptionalAtomValue(atom) };
 }
 
@@ -95,7 +112,9 @@ export interface ThreadReviewInspectorProps {
 export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewInspectorProps }) {
   const m = useMessages();
   const theme = useTheme();
-  const insets = useSafeArea("bottom", "left", "right");
+  const insets = useSafeArea("left", "right");
+  const selectionBarBottom = useFloatingBottom(12);
+  const quoteBarBottom = useFloatingBottom(16);
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const routeParams = useRoute().params as DetailRoutes["ThreadReview"];
   const inspector = props?.inspector;
@@ -116,8 +135,14 @@ export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewIn
     serverConfig?.environment.capabilities.threadScopedReviewDiffs === true
       ? threadId
       : null;
-  const workingTree = useGitPreview(environmentId, gitThreadId, "working-tree");
-  const branch = useGitPreview(environmentId, gitThreadId, "branch-range");
+  // The status cwd is only a refetch key; the diff itself stays thread-scoped.
+  const statusCwd = gitThreadId === null ? null : cwd;
+  const statusResult = useOptionalAtomValue(
+    statusCwd === null ? null : vcsEnvironment.status({ environmentId, input: { cwd: statusCwd } }),
+  );
+  const status = statusResult === null ? null : AsyncResult.getOrElse(statusResult, () => null);
+  const workingTree = useGitPreview(environmentId, gitThreadId, "working-tree", status);
+  const branch = useGitPreview(environmentId, gitThreadId, "branch-range", status);
   const previewFor = (kind: ReviewGitSectionKind) =>
     kind === "working-tree" ? workingTree : branch;
   const gitSections = [workingTree, branch].flatMap(
@@ -526,7 +551,7 @@ export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewIn
             position: "absolute",
             left: insets.left + 16,
             right: insets.right + 16,
-            bottom: insets.bottom + 12,
+            bottom: selectionBarBottom,
             flexDirection: "row",
             alignItems: "center",
             gap: 8,
@@ -579,7 +604,7 @@ export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewIn
             position: "absolute",
             left: insets.left + 24,
             right: insets.right + 24,
-            bottom: insets.bottom + 16,
+            bottom: quoteBarBottom,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",

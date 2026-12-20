@@ -1693,7 +1693,12 @@ export default function DiffPanel({
               </TooltipPopup>
             </Tooltip>
             <SharedTooltipTrigger
-              render={<span aria-hidden className="hidden @max-[20rem]/diff-refs:inline" />}
+              render={
+                <span
+                  aria-hidden
+                  className="hidden whitespace-nowrap @max-[20rem]/diff-refs:inline"
+                />
+              }
               label={`${comparisonHeadRef} → ${comparisonBaseRef}`}
             >
               <T>vs</T>
@@ -1717,7 +1722,7 @@ export default function DiffPanel({
                   render={
                     <ComboboxTrigger
                       render={<Button variant="ghost-muted" size="xs" />}
-                      className="min-w-9 max-w-80 shrink-0"
+                      className="min-w-9 max-w-80 @max-[20rem]/diff-refs:shrink"
                       aria-label={gt`Change comparison target. Currently ${{ base: comparisonBaseRef }}`}
                     />
                   }
@@ -1866,7 +1871,7 @@ export default function DiffPanel({
             <RefreshIcon size="sm" refreshing={isRefreshingDiff} />
           </SharedTooltipTrigger>
         )}
-        {diffFileKeys.length > 0 && (
+        {shownFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
               <Button
@@ -1967,7 +1972,7 @@ export default function DiffPanel({
             <FlaskConicalOffIcon className="size-3.5" />
           </SharedTooltipTrigger>
         )}
-        {diffFileKeys.length > 0 && (
+        {shownFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
               <Toggle

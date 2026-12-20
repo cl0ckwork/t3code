@@ -219,9 +219,14 @@ reading. Upstream's fill bar and auto-compaction tick show where compaction will
 whether the reading predates one, so they do not replace this mark. The next usage report clears
 the mark.
 
+Upstream [#60124](https://github.com/pingdotgg/t3code/pull/60124) gives a Codex compaction
+`before`/`afterTokenCount` when Codex sends a usage update between the compaction's start and its
+`item/completed`. Then the compaction's own count wins and the mark stays off. The mark still
+applies when that update does not arrive (no usage seen, or the same report as at the start).
+
 Upstream removed the composer context meter and its Labs toggle, so the fork's muted-ring variant
-went with it. Drop this section's code if Codex starts reporting post-compaction context, or if we accept
-upstream's choice to hide the reading until the next report.
+went with it. Drop this section's code if Codex compactions always carry `afterTokenCount`, or if
+we accept upstream's choice to hide the reading until the next report.
 
 ## Worktree colours
 
@@ -399,8 +404,9 @@ adds a rendered view for Markdown diffs.
 ## Diff comparison picker
 
 The Diff panel's comparison-target picker grows to fit its refs (up to 40rem) instead of a fixed
-18rem, and every truncated ref, including the trigger, shows its full name in a tooltip. Drop this
-if upstream stops truncating long branch names there.
+18rem, and every truncated ref, including the trigger, shows its full name in a tooltip. The trigger
+keeps upstream's narrow-panel shrink rule ([#60005](https://github.com/pingdotgg/t3code/pull/60005))
+with the fork's wider `max-w-80`. Drop this if upstream stops truncating long branch names there.
 
 ## Symbol peek in diffs
 

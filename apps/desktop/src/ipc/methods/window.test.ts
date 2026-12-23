@@ -270,11 +270,13 @@ describe("toLocalBackendPath", () => {
 describe("installRelayTelemetryEnabled", () => {
   // The renderer reads this over sync IPC, so the answer must not wait on the filesystem.
   const relayTelemetryEnabled = (
-    env: NodeJS.ProcessEnv,
+    hostEnv: NodeJS.ProcessEnv,
     policy?: Parameters<typeof DesktopManagedPolicy.layerTest>[0],
     loginShellEnv: NodeJS.ProcessEnv = {},
   ) =>
     Effect.gen(function* () {
+      // Fork: the default tier is `off`, so these upstream cases opt in to `minimal`.
+      const env: NodeJS.ProcessEnv = { T3CODE_TELEMETRY_TIER: "minimal", ...hostEnv };
       const listeners = new Map<string, DesktopIpc.DesktopIpcSyncListener>();
       const ipcMain: DesktopIpc.DesktopIpcMain = {
         removeHandler: () => undefined,

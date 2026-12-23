@@ -71,6 +71,10 @@ Keep these invariants on rebase:
 - A missing or unreadable thread returns a typed workspace error. It must not silently diff a
   different repository.
 
+Upstream [#62390](https://github.com/pingdotgg/t3code/pull/62390) reads a large diff's files in
+groups (`files`, gated by the `reviewFileGroups` capability). The fork's `threadId` request carries
+the same `files` list and the server passes it to the VCS after resolving the workspace.
+
 Upstream rewrote its `ReviewService.test.ts` on real layers for the cwd API. The fork keeps its own
 `threadId` tests on `Layer.mock`, so the file is in `legacy-mock-soup-allowlist.json` until they
 move to real in-memory layers.
@@ -182,6 +186,9 @@ inside code still steers. Upstream [#52166](https://github.com/pingdotgg/t3code/
 [#52395](https://github.com/pingdotgg/t3code/pull/52395) let a `$skill` end at trailing or
 full-width punctuation, and [#52995](https://github.com/pingdotgg/t3code/pull/52995) lets
 bold, italic, or strikethrough markers wrap one; the fork's `/skill` chip uses the same rules.
+Upstream [#64005](https://github.com/pingdotgg/t3code/pull/64005) does the same for Codex: a steer
+that names a skill runs as the next turn. The fork's `mentionsCodexSkill` reads mentions through
+the code-aware parser, so a skill token inside code still steers.
 Upstream [#45126](https://github.com/pingdotgg/t3code/pull/45126) adds `:skill-name`, which
 pastes a local skill's text into the draft instead of selecting it. It is a third trigger on the
 same picker, not a structured selection, so it replaces none of the fork's skill rules.
@@ -297,13 +304,13 @@ a merge in that window is refused against the old head (safe, but two clicks).
 
 ## Product analytics and relay tracing off
 
-The server builds [`AnalyticsService.layerDisabled`](../../apps/server/src/telemetry/AnalyticsService.ts)
-instead of upstream's `layer`. Upstream's `make` sends usage events to `ingest.t3.codes` unless
-`T3CODE_TELEMETRY_ENABLED=false`. Clients send product analytics only through the server, so this
-one swap covers every surface. Upstream
-[#42299](https://github.com/pingdotgg/t3code/pull/42299) stopped reading Codex and Claude auth
-files for owner ids; the server owner is now only the hashed T3 Connect account. That removed the
-fork's original privacy trigger, but upstream analytics are still on by default, so the swap stays.
+Upstream [#56412](https://github.com/pingdotgg/t3code/pull/56412) added telemetry tiers (`off`,
+`minimal`, `full`) with a Settings control, defaulting to `minimal`, which sends usage events to
+`ingest.t3.codes`. The fork now uses upstream's `AnalyticsService.layer` and only changes
+`DEFAULT_TELEMETRY_TIER` to `off` in [`settings.ts`](../../packages/contracts/src/settings.ts), so a
+host with no saved choice sends nothing. A user can still pick `minimal` or `full` in Settings;
+that is an explicit opt-in. Clients send product analytics only through the server, so this one
+default covers every surface.
 
 Relay connection traces go to Axiom when a build bakes in an endpoint (upstream's release CI
 does; a local fork build does not). The fork pins them off anyway: the server's
@@ -311,14 +318,14 @@ does; a local fork build does not). The fork pins them off anyway: the server's
 client's [`publicConfig.ts`](../../apps/web/src/cloud/publicConfig.ts) has no `relayTracing`
 endpoint. app.t3.codes and the store mobile app are upstream builds and still send their own.
 
-Upstream's `layer`, `resolveRelayClientTracingConfig`, and their tests stay untouched to keep merges
-small. Keep these invariants on rebase:
+Upstream's `resolveRelayClientTracingConfig` and its tests stay untouched to keep merges small.
+Keep these invariants on rebase:
 
-- The server runtime never builds upstream's analytics `make`.
-- No fork-built server, desktop, or web client creates a relay trace exporter.
+- A host with no saved telemetry choice sends no analytics (default tier `off`).
+- No fork-built server, desktop, or web client creates a relay trace exporter, at any tier.
 - A new analytics or trace sender upstream adds needs the same decision.
 
-Drop this section if upstream makes analytics opt-in.
+Drop the default change if upstream makes `off` the default.
 
 ## Linear links on pull requests
 

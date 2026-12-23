@@ -36,6 +36,9 @@ export const ReviewDiffPreviewFile = Schema.Struct({
   changeType: Schema.optionalKey(ReviewDiffChangeType),
 });
 export type ReviewDiffPreviewFile = typeof ReviewDiffPreviewFile.Type;
+export type ReviewDiffFileInput = ReviewDiffPreviewFile;
+
+export const REVIEW_FILE_GROUP_LIMIT = 32;
 
 export const ReviewDiffPreviewRequest = Schema.Struct({
   threadId: ThreadId,
@@ -55,6 +58,17 @@ export const ReviewDiffPreviewRequest = Schema.Struct({
   includeFileFingerprints: Schema.optionalKey(Schema.Boolean),
   metadataOnly: Schema.optionalKey(Schema.Boolean),
   file: Schema.optionalKey(ReviewDiffPreviewFile),
+  /**
+   * Files of one comparison, answered with one source each. A file with no source in the answer
+   * needs a read of its own. Send it only to a server with the `reviewFileGroups` capability:
+   * others ignore it and diff everything.
+   */
+  files: Schema.optionalKey(
+    Schema.Array(ReviewDiffPreviewFile).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(REVIEW_FILE_GROUP_LIMIT),
+    ),
+  ),
 });
 export type ReviewDiffPreviewRequest = typeof ReviewDiffPreviewRequest.Type;
 
@@ -76,6 +90,17 @@ export const ReviewDiffPreviewInput = Schema.Struct({
   includeFileFingerprints: Schema.optionalKey(Schema.Boolean),
   metadataOnly: Schema.optionalKey(Schema.Boolean),
   file: Schema.optionalKey(ReviewDiffPreviewFile),
+  /**
+   * Files of one comparison, answered with one source each. A file with no source in the answer
+   * needs a read of its own. Send it only to a server with the `reviewFileGroups` capability:
+   * others ignore it and diff everything.
+   */
+  files: Schema.optionalKey(
+    Schema.Array(ReviewDiffPreviewFile).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(REVIEW_FILE_GROUP_LIMIT),
+    ),
+  ),
 });
 export type ReviewDiffPreviewInput = typeof ReviewDiffPreviewInput.Type;
 

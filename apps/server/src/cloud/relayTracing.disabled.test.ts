@@ -25,11 +25,15 @@ it.effect("the server exports no relay traces even when an endpoint is configure
 
     const tracer = yield* Effect.service(RelayTracing.RelayClientTracer).pipe(
       Effect.provide(
-        relayLayer({
-          serviceName: "t3code-server",
-          runtime: "node",
-          client: "environment-server",
-        }).pipe(
+        relayLayer(
+          {
+            serviceName: "t3code-server",
+            runtime: "node",
+            client: "environment-server",
+          },
+          // The highest tier, so only the fork's missing endpoint can stop the traces.
+          (set) => Effect.sync(() => set("full")),
+        ).pipe(
           Layer.provide(ManagedPolicy.layerTest()),
           Layer.provide(
             ServerConfig.layerTest(process.cwd(), { prefix: "t3-relay-tracing-off-" }).pipe(

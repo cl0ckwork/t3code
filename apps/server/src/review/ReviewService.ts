@@ -148,6 +148,7 @@ export const make = Effect.gen(function* () {
         : { includeFileFingerprints: input.includeFileFingerprints }),
       ...(input.metadataOnly === undefined ? {} : { metadataOnly: input.metadataOnly }),
       ...(input.file === undefined ? {} : { file: input.file }),
+      ...(input.files === undefined ? {} : { files: input.files }),
     };
 
     const handle = yield* vcsRegistry.detect({ cwd, requestedKind: "auto" });

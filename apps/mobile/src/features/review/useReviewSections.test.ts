@@ -15,6 +15,10 @@ vi.mock("../../state/session", () => ({
   environmentSession: { sessionStateAtom: () => sessionAtom },
 }));
 vi.mock("../../state/presentation", () => ({
+  useEnvironmentConnection: () => ({
+    isReady: true,
+    connection: { phase: "connected", error: null },
+  }),
   useEnvironmentPresentation: () => ({
     isReady: true,
     presentation: { connection: { phase: "connected", error: null } },
